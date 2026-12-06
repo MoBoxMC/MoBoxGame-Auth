@@ -1,0 +1,109 @@
+#MoBoxGame-Auth 主配置模板
+#本文件首次启动时释放到 plugins/MoBoxGame-Auth/config.yml
+#后续启动只读取，不覆盖已有文件，因此可以放心保留自定义注释和未知配置项
+#修改配置后执行 /auth reload；消息通道、路由组等结构性修改建议完整重启代理
+
+#配置版本号
+configVersion: 1
+
+#插件身份配置
+identity:
+  #写入跨服消息信封的 source 标识
+  #MoBoxGame-Proxy 可据此识别认证插件来源，建议保持唯一
+  server-id: "auth-proxy"
+
+#密码与登录安全
+security:
+  #用户名允许长度
+  username:
+    min-length: 3
+    max-length: 16
+
+  #密码允许长度
+  #Minecraft 聊天命令按空格拆分参数，因此密码不能包含空格
+  password:
+    min-length: 6
+    max-length: 64
+
+    #是否要求密码同时包含字母和数字
+    #建议生产环境保持 true
+    require-letter-and-digit: true
+
+    #是否禁止密码与用户名相同（不区分大小写）
+    deny-same-as-username: true
+
+  #密码哈希参数
+  #使用 PBKDF2WithHmacSHA256，数据库中只保存盐和哈希，不保存明文
+  #迭代次数越高越安全，但会消耗更多 CPU；生产环境不建议低于 100000
+  pbkdf2:
+    iterations: 310000
+    salt-bytes: 16
+    key-length-bits: 256
+
+  #登录防刷
+  login:
+    #连续输错多少次后锁定账号
+    max-failed-attempts: 5
+
+    #锁定时长，单位秒
+    lock-seconds: 300
+
+    #同一玩家两次登录尝试的最短间隔，单位毫秒
+    #用于限制快速脚本尝试，不替代账号锁定
+    cooldown-millis: 1000
+
+  #注册命令冷却，单位毫秒
+  register:
+    cooldown-millis: 3000
+
+#登录会话仅保存在 Bungee 内存中，Bungee 重启后自动失效
+sessions:
+  #未登录玩家最长停留时间，单位秒
+  #超时后会被踢出，登录成功后不再计时
+  timeout-seconds: 300
+
+  #未登录时循环发送登录提示的间隔，单位秒
+  reminder-seconds: 15
+
+  #是否在超时后踢出玩家
+  #关闭后仍会继续提醒，但不会主动断开连接
+  kick-on-timeout: true
+
+#服务器路由
+#MoBoxGame-Proxy 负责真正的服务器组和负载均衡；这里配置同一组成员列表供 Auth
+#在 Proxy 尚未接管路由时完成基础传送。当 Proxy 启用时，AUTH_SUCCESS 消息会带上组名。
+routing:
+  #登录服务器组名称，仅用于跨服消息和日志，不写死具体服务器地址
+  login-group: "Login"
+
+  #登录服务器组中的所有 Bungee 服务器名
+  #玩家未登录时只允许进入这些服务器
+  login-servers:
+    - "Login-01"
+
+  #大厅服务器组名称
+  lobby-group: "Lobby"
+
+  #登录成功后可选的大厅服务器名
+  #按所选策略从在线且有权访问的服务器中选择
+  lobby-servers:
+    - "Lobby-01"
+
+  #大厅选择策略：
+  #LEAST_PLAYERS - 选择当前在线人数最少的服务器
+  #FIRST_AVAILABLE - 按列表顺序选择第一个可用服务器
+  lobby-selection: "LEAST_PLAYERS"
+
+#跨服消息
+#通道和协议版本由 MoBoxGame-Lib 统一管理，不要在这里另写一套 Redis 或自定义队列
+protocol:
+  version: 1
+  channel: "moboxgame:network"
+
+#调试日志
+#开启后会输出更多状态信息，但任何情况下都不会输出密码、密码哈希或数据库密码
+debug: false
+
+#消息文件
+messages:
+  file: "messages.yml"

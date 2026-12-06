@@ -1,0 +1,42 @@
+name: MoBoxGame-Auth
+main: org.moboxmc.MoBoxGame.Auth.MoBoxGameAuth
+version: 0.1.0-SNAPSHOT
+author: MoBoxMC
+description: MoBoxGame BungeeCord 离线账号认证插件
+softdepend:
+  - MoBoxGame-Proxy
+
+commands:
+  register:
+    aliases:
+      - reg
+    description: 注册离线账号
+    usage: /register <密码> <重复密码>
+  login:
+    aliases:
+      - l
+    description: 登录离线账号
+    usage: /login <密码>
+  auth:
+    aliases:
+      - mbauth
+    description: MoBoxGame-Auth 管理员命令
+    permission: moboxgame.auth.admin
+    usage: /auth <reload|reset|unbind|info>
+
+permissions:
+  moboxgame.auth.admin:
+    default: op
+    description: MoBoxGame-Auth 管理命令基础权限
+  moboxgame.auth.admin.reload:
+    default: op
+    description: 重载 Auth 配置
+  moboxgame.auth.admin.reset:
+    default: op
+    description: 重置玩家密码
+  moboxgame.auth.admin.unbind:
+    default: op
+    description: 解除玩家 UUID 绑定
+  moboxgame.auth.admin.info:
+    default: op
+    description: 查看玩家账号信息

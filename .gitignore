@@ -26,3 +26,5 @@ Thumbs.db
 logs/
 .env
 *.local
+.m2/
+.build-repo/

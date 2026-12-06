@@ -1,0 +1,36 @@
+#MoBoxGame-Auth MySQL 配置模板
+#本文件首次启动时释放到 plugins/MoBoxGame-Auth/mysql.yml
+#请先手动创建数据库并授予对应账号最小权限；插件只负责创建账号表
+
+database:
+  #MySQL 地址与端口
+  host: "127.0.0.1"
+  port: 3306
+
+  #数据库名，必须已经存在；只允许字母、数字和下划线
+  name: "moboxgame"
+
+  #数据库账号与密码
+  #不要把真实密码提交到 Git，也不要写进日志或截图
+  username: "moboxgame"
+  password: "CHANGE_ME"
+
+  #账号表前缀
+  #最终表名为 <table-prefix>auth_account，只允许字母、数字和下划线
+  table-prefix: "mg_"
+
+  #连接超时，单位毫秒
+  connect-timeout-millis: 5000
+
+  #单次读写超时，单位毫秒
+  socket-timeout-millis: 10000
+
+  #是否启用 MySQL SSL
+  #仅在与数据库建立可信 TLS 时开启
+  use-ssl: false
+
+  #MySQL 时区
+  server-timezone: "Asia/Shanghai"
+
+  #MySQL 8 在使用 caching_sha2_password 时通常需要开启
+  allow-public-key-retrieval: true
