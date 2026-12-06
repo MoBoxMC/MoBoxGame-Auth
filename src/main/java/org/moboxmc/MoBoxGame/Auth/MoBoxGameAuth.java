@@ -37,8 +37,6 @@ import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.AuthFailurePayload;
 import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.AuthSuccessPayload;
 import org.moboxmc.MoBoxGame.Lib.Protocol.ProtocolException;
 import org.moboxmc.MoBoxGame.Lib.Util.TimeUtil;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.File;
 import java.net.InetSocketAddress;
@@ -151,11 +149,10 @@ public final class MoBoxGameAuth extends Plugin {
         }
     }
 
-    @SuppressWarnings("deprecation")
     private Config loadMySqlConfig() {
         Path path = getDataFolder().toPath().resolve("mysql.yml");
         AuthConfigService.copyResourceIfMissing(path,AuthConfigService.MYSQL_RESOURCE);
-        return new YamlConfig(path,new Yaml(new SafeConstructor()));
+        return new YamlConfig(path);
     }
 
     private void registerCommandsAndListeners() {

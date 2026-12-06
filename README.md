@@ -20,7 +20,7 @@ MoBoxGame BungeeCord 离线账号认证插件。
 - `MoBoxGame-Lib-Bungee:0.1.0-SNAPSHOT` 为 `provided`，由共享 `MoBoxGame-Lib` 插件在运行时提供。
 - Auth JAR 不包含 `org/moboxmc/MoBoxGame/Lib/**`，不再 shade Lib。
 - Auth 通过 `BungeeLibProvider` 获取共享 `LibApi`，不自行创建或停止 Lib。
-- MySQL Connector/J 和 protobuf 被打包并重定位；Gson、SnakeYAML 与 BungeeCord API 由代理运行时提供。
+- MySQL Connector/J 和 protobuf 被打包并重定位；Gson 与 BungeeCord API 由代理运行时提供。
 
 ## 构建
 
@@ -54,7 +54,7 @@ D:\CodeX\Projects\MoBoxGames\.m2repo
 target/MoBoxGame-Auth-0.1.0-SNAPSHOT.jar
 ```
 
-CI 会检查 JAR 中不存在 `org/moboxmc/MoBoxGame/Lib/**`，并确认 `plugin.yml`、`moboxgame/auth/*` 资源与共享 Lib 依赖声明完整。
+CI 会检查 JAR 中不存在 `org/moboxmc/MoBoxGame/Lib/**` 与原始 `org/yaml/snakeyaml/**`，并确认 `plugin.yml`、`moboxgame/auth/*` 资源与共享 Lib 依赖声明完整。
 
 ## 运行前准备
 

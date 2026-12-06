@@ -43,6 +43,10 @@ jobs:
             jar tf "$JAR" | grep '^org/moboxmc/MoBoxGame/Lib/' | head
             exit 1
           fi
+          if jar tf "$JAR" | grep -q '^org/yaml/snakeyaml/'; then
+            echo "Auth JAR must not contain unrelocated SnakeYAML"
+            exit 1
+          fi
           for required in plugin.yml moboxgame/auth/config.yml moboxgame/auth/messages.yml moboxgame/auth/mysql.yml; do
             jar tf "$JAR" | grep -qx "$required"
           done

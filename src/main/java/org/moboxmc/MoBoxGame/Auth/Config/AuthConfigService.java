@@ -4,8 +4,6 @@ import org.moboxmc.MoBoxGame.Lib.Config.Config;
 import org.moboxmc.MoBoxGame.Lib.Config.ConfigException;
 import org.moboxmc.MoBoxGame.Lib.Config.ConfigService;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,24 +22,21 @@ public final class AuthConfigService implements ConfigService {
     public static final String MYSQL_RESOURCE = "moboxgame/auth/mysql.yml";
 
     private final Path dataDirectory;
-    private final Yaml yaml;
     private YamlConfig config;
     private YamlConfig messages;
     private Path messagesPath;
 
-    @SuppressWarnings("deprecation")
     public AuthConfigService(Path dataDirectory) {
         if (dataDirectory == null) {
             throw new ConfigException("Auth 数据目录不能为空");
         }
         this.dataDirectory = dataDirectory.toAbsolutePath().normalize();
-        this.yaml = new Yaml(new SafeConstructor());
         Path configPath = this.dataDirectory.resolve("config.yml");
         copyResourceIfMissing(configPath,CONFIG_RESOURCE);
-        this.config = new YamlConfig(configPath,this.yaml);
+        this.config = new YamlConfig(configPath);
         this.messagesPath = resolveMessagesPath(this.config.getString("messages.file","messages.yml"));
         copyResourceIfMissing(this.messagesPath,MESSAGES_RESOURCE);
-        this.messages = new YamlConfig(this.messagesPath,this.yaml);
+        this.messages = new YamlConfig(this.messagesPath);
     }
 
     public static boolean copyResourceIfMissing(Path target, String resourcePath) {
@@ -108,7 +103,7 @@ public final class AuthConfigService implements ConfigService {
         if (!newMessagesPath.equals(this.messagesPath)) {
             copyResourceIfMissing(newMessagesPath,MESSAGES_RESOURCE);
             this.messagesPath = newMessagesPath;
-            this.messages = new YamlConfig(newMessagesPath,this.yaml);
+            this.messages = new YamlConfig(newMessagesPath);
         } else {
             this.messages.reload();
         }

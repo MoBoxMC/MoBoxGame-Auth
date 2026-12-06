@@ -5,8 +5,6 @@ import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
 import org.moboxmc.MoBoxGame.Lib.Config.Config;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
 import org.moboxmc.MoBoxGame.Lib.Message.YamlMessageService;
-import org.yaml.snakeyaml.Yaml;
-import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -40,12 +38,11 @@ public class AuthMessagesTest {
         assertFalse(text.contains("{1}"));
     }
 
-    @SuppressWarnings("deprecation")
     private Config load(String resource) throws Exception {
         Path path = Files.createTempFile("moboxgame-auth-message-", ".yml");
         try {
             copy(resource,path);
-            return new YamlConfig(path,new Yaml(new SafeConstructor()));
+            return new YamlConfig(path);
         } finally {
             Files.deleteIfExists(path);
         }
