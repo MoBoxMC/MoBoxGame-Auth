@@ -90,3 +90,9 @@ moboxgame.auth.admin.info
 - 密码、密码哈希、数据库密码和消息令牌不得写入日志。
 - 生产环境不要提交真实 `mysql.yml`。
 - 首次部署后务必修改默认数据库密码占位符。
+
+## GitHub Actions 自动构建
+
+- push / pull request：自动执行 Maven 构建和测试。
+- 推送 * 标签：自动构建并创建 GitHub Release，附加 JAR 和 SHA256SUMS.txt。
+
