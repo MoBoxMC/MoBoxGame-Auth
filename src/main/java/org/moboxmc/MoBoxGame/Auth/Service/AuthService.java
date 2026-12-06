@@ -14,7 +14,7 @@ import java.util.UUID;
  *
  * 该对象只持有一次配置与仓库快照；重载时由主插件整体替换。
  */
-public class AuthService {
+public final class AuthService {
     public static class RegistrationResult {
         public enum Status {
             REGISTERED,

@@ -11,7 +11,7 @@ import java.util.UUID;
  *
  * 这里的限制只防快速连点；数据库失败次数负责防暴力破解。
  */
-public class AttemptLimiter {
+public final class AttemptLimiter {
     public enum Status {
         STARTED,
         BUSY,

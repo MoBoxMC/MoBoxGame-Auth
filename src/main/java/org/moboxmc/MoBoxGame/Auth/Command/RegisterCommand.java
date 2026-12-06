@@ -8,13 +8,14 @@ import org.moboxmc.MoBoxGame.Auth.Config.PasswordPolicy;
 import org.moboxmc.MoBoxGame.Auth.MoBoxGameAuth;
 import org.moboxmc.MoBoxGame.Auth.Service.AuthService;
 import org.moboxmc.MoBoxGame.Auth.Session.AttemptLimiter;
+import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
 
 import java.util.UUID;
 
 /**
  * /register 与 /reg。
  */
-public class RegisterCommand extends Command {
+public final class RegisterCommand extends Command {
     private final MoBoxGameAuth plugin;
 
     public RegisterCommand(MoBoxGameAuth plugin) {
@@ -64,7 +65,7 @@ public class RegisterCommand extends Command {
             return;
         }
         if (start.getStatus() == AttemptLimiter.Status.COOLDOWN) {
-            plugin.sendMessage(player,"login.cooldown",plugin.formatCooldown(start.getRemainingMillis()));
+            plugin.sendMessage(player,"login.cooldown",Placeholders.of("duration",plugin.formatCooldown(start.getRemainingMillis())));
             return;
         }
         final AuthService authService = plugin.getAuthService();
@@ -123,10 +124,10 @@ public class RegisterCommand extends Command {
             case OK:
                 return true;
             case TOO_SHORT:
-                plugin.sendMessage(player,"register.password-too-short",settings.getPasswordPolicy().getMinLength());
+                plugin.sendMessage(player,"register.password-too-short",Placeholders.of("min",settings.getPasswordPolicy().getMinLength()));
                 return false;
             case TOO_LONG:
-                plugin.sendMessage(player,"register.password-too-long",settings.getPasswordPolicy().getMaxLength());
+                plugin.sendMessage(player,"register.password-too-long",Placeholders.of("max",settings.getPasswordPolicy().getMaxLength()));
                 return false;
             case HAS_SPACE:
                 plugin.sendMessage(player,"register.password-has-space");

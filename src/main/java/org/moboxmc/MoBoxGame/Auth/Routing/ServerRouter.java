@@ -13,7 +13,7 @@ import java.util.List;
  * 服务器组成员由 config.yml 的 login-servers / lobby-servers 显式列出。真正成熟的
  * 健康检查、排队和预约由 MoBoxGame-Proxy 负责；Auth 只保证没有 Proxy 时也能完成闭环。
  */
-public class ServerRouter {
+public final class ServerRouter {
     private final ProxyServer proxy;
     private final AuthSettings settings;
 

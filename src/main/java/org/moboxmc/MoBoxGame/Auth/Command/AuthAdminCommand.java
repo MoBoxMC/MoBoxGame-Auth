@@ -7,6 +7,7 @@ import org.moboxmc.MoBoxGame.Auth.Config.PasswordPolicy;
 import org.moboxmc.MoBoxGame.Auth.MoBoxGameAuth;
 import org.moboxmc.MoBoxGame.Auth.Model.Account;
 import org.moboxmc.MoBoxGame.Auth.Service.AuthService;
+import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -15,7 +16,7 @@ import java.util.Locale;
 /**
  * /auth 管理员命令。
  */
-public class AuthAdminCommand extends Command {
+public final class AuthAdminCommand extends Command {
     private static final String PERMISSION_RELOAD = "moboxgame.auth.admin.reload";
     private static final String PERMISSION_RESET = "moboxgame.auth.admin.reset";
     private static final String PERMISSION_UNBIND = "moboxgame.auth.admin.unbind";
@@ -95,9 +96,9 @@ public class AuthAdminCommand extends Command {
                         @Override
                         public void run() {
                             if (success) {
-                                plugin.sendMessage(sender,"admin.reset-success",targetName);
+                                plugin.sendMessage(sender,"admin.reset-success",Placeholders.of("player",targetName));
                             } else {
-                                plugin.sendMessage(sender,"admin.reset-not-found",targetName);
+                                plugin.sendMessage(sender,"admin.reset-not-found",Placeholders.of("player",targetName));
                             }
                         }
                     });
@@ -138,9 +139,9 @@ public class AuthAdminCommand extends Command {
                         @Override
                         public void run() {
                             if (success) {
-                                plugin.sendMessage(sender,"admin.unbind-success",targetName);
+                                plugin.sendMessage(sender,"admin.unbind-success",Placeholders.of("player",targetName));
                             } else {
-                                plugin.sendMessage(sender,"admin.unbind-not-found",targetName);
+                                plugin.sendMessage(sender,"admin.unbind-not-found",Placeholders.of("player",targetName));
                             }
                         }
                     });
@@ -181,7 +182,7 @@ public class AuthAdminCommand extends Command {
                         @Override
                         public void run() {
                             if (account == null) {
-                                plugin.sendMessage(sender,"admin.info-not-found",targetName);
+                                plugin.sendMessage(sender,"admin.info-not-found",Placeholders.of("player",targetName));
                             } else {
                                 sendInfo(sender,account);
                             }
@@ -201,15 +202,16 @@ public class AuthAdminCommand extends Command {
     }
 
     private void sendInfo(CommandSender sender, Account account) {
-        plugin.sendMessage(sender,"admin.info-header",account.getUsername());
+        plugin.sendMessage(sender,"admin.info-header",Placeholders.of("player",account.getUsername()));
         if (account.getUuid() == null || account.getUuid().trim().isEmpty()) {
             plugin.sendMessage(sender,"admin.info-unbound");
         } else {
-            plugin.sendMessage(sender,"admin.info-uuid",account.getUuid());
+            plugin.sendMessage(sender,"admin.info-uuid",Placeholders.of("uuid",account.getUuid()));
         }
-        plugin.sendMessage(sender,"admin.info-failed",account.getFailedAttempts());
+        plugin.sendMessage(sender,"admin.info-failed",Placeholders.of("attempts",account.getFailedAttempts()));
         if (account.getLockedUntil() > System.currentTimeMillis()) {
-            plugin.sendMessage(sender,"admin.info-locked",plugin.formatCooldown(account.getLockedUntil() - System.currentTimeMillis()));
+            plugin.sendMessage(sender,"admin.info-locked",Placeholders.of(
+                    "duration",plugin.formatCooldown(account.getLockedUntil() - System.currentTimeMillis())));
         } else {
             plugin.sendMessage(sender,"admin.info-not-locked");
         }
@@ -217,7 +219,8 @@ public class AuthAdminCommand extends Command {
             plugin.sendMessage(sender,"admin.info-never-login");
         } else {
             SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.ROOT);
-            plugin.sendMessage(sender,"admin.info-last-login",format.format(new Date(account.getLastLoginAt())));
+            plugin.sendMessage(sender,"admin.info-last-login",Placeholders.of(
+                    "time",format.format(new Date(account.getLastLoginAt()))));
         }
     }
 
@@ -226,10 +229,10 @@ public class AuthAdminCommand extends Command {
             case OK:
                 return true;
             case TOO_SHORT:
-                plugin.sendMessage(sender,"register.password-too-short",settings.getPasswordPolicy().getMinLength());
+                plugin.sendMessage(sender,"register.password-too-short",Placeholders.of("min",settings.getPasswordPolicy().getMinLength()));
                 return false;
             case TOO_LONG:
-                plugin.sendMessage(sender,"register.password-too-long",settings.getPasswordPolicy().getMaxLength());
+                plugin.sendMessage(sender,"register.password-too-long",Placeholders.of("max",settings.getPasswordPolicy().getMaxLength()));
                 return false;
             case HAS_SPACE:
                 plugin.sendMessage(sender,"register.password-has-space");

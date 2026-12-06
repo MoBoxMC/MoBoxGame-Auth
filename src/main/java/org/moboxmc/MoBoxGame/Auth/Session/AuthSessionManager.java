@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * 设计上不持久化，代理重启后所有玩家都需要重新认证。
  */
-public class AuthSessionManager {
+public final class AuthSessionManager {
     private final Map<UUID,AuthSession> sessions = new ConcurrentHashMap<UUID,AuthSession>();
 
     public AuthSession start(UUID playerId, long now) {

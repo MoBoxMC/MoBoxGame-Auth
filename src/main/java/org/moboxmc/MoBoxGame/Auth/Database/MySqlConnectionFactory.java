@@ -13,7 +13,7 @@ import java.util.Properties;
  * 第一版不引入连接池，避免把连接池实现和生命周期问题带进 Bungee 插件；所有调用点都必须
  * 使用 try-with-resources 关闭连接。MySQL 驱动在最终 jar 中被重定位，避免与代理端其他插件冲突。
  */
-public class MySqlConnectionFactory {
+public final class MySqlConnectionFactory {
     private final Driver driver;
     private final String jdbcUrl;
     private final Properties properties;

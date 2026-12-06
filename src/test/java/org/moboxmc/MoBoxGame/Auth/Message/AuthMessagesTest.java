@@ -1,0 +1,83 @@
+package org.moboxmc.MoBoxGame.Auth.Message;
+
+import org.junit.Test;
+import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
+import org.moboxmc.MoBoxGame.Lib.Config.Config;
+import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
+import org.moboxmc.MoBoxGame.Lib.Message.YamlMessageService;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class AuthMessagesTest {
+    @Test
+    public void rendersNamedPlaceholdersAndKeepsConsoleKeysOutOfPlayerPrefixFlow() throws Exception {
+        Config config = load("moboxgame/auth/messages.yml");
+        YamlMessageService messages = new YamlMessageService(config);
+        String playerMessage = messages.get("login.wrong-password",Placeholders.of("remaining",4));
+        String consoleMessage = messages.get("console.route-failed",Placeholders.of(
+                "player","Player_01",
+                "current","Login-01",
+                "target","Lobby-01",
+                "reason","connect-failed"));
+        assertTrue(playerMessage.contains("4"));
+        assertFalse(playerMessage.contains("{remaining}"));
+        assertTrue(consoleMessage.contains("Player_01"));
+        assertFalse(consoleMessage.contains("{player}"));
+    }
+
+    @Test
+    public void bundledMessagesContainNoPositionalPlaceholders() throws Exception {
+        String text = read("moboxgame/auth/messages.yml");
+        assertFalse(text.contains("{0}"));
+        assertFalse(text.contains("{1}"));
+    }
+
+    private Config load(String resource) throws Exception {
+        Path path = Files.createTempFile("moboxgame-auth-message-", ".yml");
+        try {
+            copy(resource,path);
+            return new YamlConfig(path,new Yaml(new SafeConstructor(new LoaderOptions())));
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    private String read(String resource) throws Exception {
+        InputStream input = getClass().getClassLoader().getResourceAsStream(resource);
+        if (input == null) {
+            throw new IllegalStateException("缺少测试资源：" + resource);
+        }
+        try {
+            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer,0,read);
+            }
+            return new String(output.toByteArray(),"UTF-8");
+        } finally {
+            input.close();
+        }
+    }
+
+    private void copy(String resource, Path target) throws Exception {
+        InputStream input = getClass().getClassLoader().getResourceAsStream(resource);
+        if (input == null) {
+            throw new IllegalStateException("缺少测试资源：" + resource);
+        }
+        try {
+            Files.copy(input,target,StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            input.close();
+        }
+    }
+}

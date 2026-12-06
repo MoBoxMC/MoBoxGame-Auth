@@ -14,7 +14,7 @@ import java.util.Base64;
  * 存储格式：pbkdf2_sha256$1$迭代次数$盐$哈希。
  * 哈希和明文只存在于方法调用栈中，不写入日志。
  */
-public class PasswordHasher {
+public final class PasswordHasher {
     private static final String PREFIX = "pbkdf2_sha256";
     private static final String VERSION = "1";
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";

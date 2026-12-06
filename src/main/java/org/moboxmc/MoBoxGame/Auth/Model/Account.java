@@ -5,7 +5,7 @@ package org.moboxmc.MoBoxGame.Auth.Model;
  *
  * passwordHash 仅供认证服务校验，不得发送给玩家或写入日志。
  */
-public class Account {
+public final class Account {
     private final long id;
     private final String uuid;
     private final String username;

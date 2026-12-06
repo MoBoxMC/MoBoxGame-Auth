@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  *
  * 服务端只接受字母、数字和下划线，避免不同系统对 Unicode 大小写处理不一致。
  */
-public class UsernamePolicy {
+public final class UsernamePolicy {
     private static final Pattern VALID_PATTERN = Pattern.compile("^[A-Za-z0-9_]+$");
 
     private final int minLength;

@@ -3,10 +3,11 @@ package org.moboxmc.MoBoxGame.Auth.Session;
 /**
  * 单个玩家的内存认证会话。
  */
-public class AuthSession {
+public final class AuthSession {
     private final long joinedAt;
     private volatile long authenticatedAt;
     private volatile long lastReminderAt;
+    private volatile boolean expired;
 
     public AuthSession(long joinedAt) {
         this.joinedAt = joinedAt;
@@ -35,5 +36,13 @@ public class AuthSession {
 
     public void markReminder(long now) {
         this.lastReminderAt = now;
+    }
+
+    public boolean isExpired() {
+        return expired;
+    }
+
+    public void markExpired() {
+        this.expired = true;
     }
 }

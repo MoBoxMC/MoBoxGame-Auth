@@ -18,7 +18,7 @@ import java.util.Locale;
 /**
  * 未登录玩家限制与登录会话生命周期。
  */
-public class AuthListener implements Listener {
+public final class AuthListener implements Listener {
     private final MoBoxGameAuth plugin;
 
     public AuthListener(MoBoxGameAuth plugin) {
@@ -34,6 +34,7 @@ public class AuthListener implements Listener {
     public void onServerConnect(ServerConnectEvent event) {
         ProxiedPlayer player = event.getPlayer();
         if (plugin.getSessions().isAuthenticated(player.getUniqueId())) {
+            //已认证玩家的服务器切换，包括 Proxy 的 RETURN_TO_LOBBY 路由，统一由 Proxy 决定。
             return;
         }
         ServerInfo target = event.getTarget();

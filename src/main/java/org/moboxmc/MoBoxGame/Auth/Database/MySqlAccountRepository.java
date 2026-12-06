@@ -18,7 +18,7 @@ import java.util.UUID;
  *
  * 所有 SQL 都使用 PreparedStatement；唯一拼接的标识符是经过严格校验的表名。
  */
-public class MySqlAccountRepository implements AccountRepository {
+public final class MySqlAccountRepository implements AccountRepository {
     private final MySqlConnectionFactory connections;
     private final String tableName;
 

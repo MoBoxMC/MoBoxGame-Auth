@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 /**
  * MySQL 配置快照。
  */
-public class MySqlSettings {
+public final class MySqlSettings {
     private static final Pattern TABLE_PREFIX_PATTERN = Pattern.compile("^[A-Za-z0-9_]{0,32}$");
     private static final Pattern DATABASE_PATTERN = Pattern.compile("^[A-Za-z0-9_]+$");
 

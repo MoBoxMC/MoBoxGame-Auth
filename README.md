@@ -7,7 +7,7 @@ MoBoxGame BungeeCord 离线账号认证插件。
 - `/login`、`/l`、`/register`、`/reg` 四个玩家命令。
 - PBKDF2WithHmacSHA256 密码哈希，数据库不保存明文密码。
 - MySQL 账号表、UUID 绑定、失败次数与锁定时间持久化。
-- 未登录玩家限制在配置的登录服务器组，登录成功后转入大厅服务器组。
+- 未登录玩家限制在配置的登录服务器组；Proxy 存在时由 Proxy 独占登录后的大厅路由，Auth 本地兼容路由仅用于无 Proxy 环境。
 - 登录成功与失败通过 `moboxgame:network` 协议通知同代理上的 MoBoxGame-Proxy。
 - `/auth reset`、`/auth unbind`、`/auth info`、`/auth reload` 管理员命令。
 - 全中文配置、消息和完整注释。
@@ -58,7 +58,7 @@ target/MoBoxGame-Auth-0.1.0-SNAPSHOT.jar
 1. 在 MySQL 中创建数据库，账号只需要目标库的建表与读写权限。
 2. 将 jar 放入 BungeeCord `plugins/`。
 3. 启动一次后编辑 `plugins/MoBoxGame-Auth/config.yml`、`mysql.yml`、`messages.yml`。
-4. 将 `routing.login-servers` 和 `routing.lobby-servers` 改成 Bungee `config.yml` 中真实服务器名。
+4. 将 `routing.login-servers` 和 `routing.lobby-servers` 改成 Bungee `config.yml` 中真实服务器名，并按部署方式设置 `routing.lobby-route-mode`。
 5. 重启代理并完成注册登录测试。
 
 ## 管理员命令

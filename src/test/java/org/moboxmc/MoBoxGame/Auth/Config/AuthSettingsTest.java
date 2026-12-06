@@ -13,13 +13,17 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class AuthSettingsTest {
     @Test
     public void loadsBundledConfig() throws Exception {
-        Config config = load("auth/config.yml");
+        Config config = load("moboxgame/auth/config.yml");
+        assertTrue(config.contains("config-version"));
+        assertFalse(config.contains("configVersion"));
         AuthSettings settings = AuthSettings.load(config);
+        assertEquals(1,settings.getConfigVersion());
         assertEquals("auth-proxy",settings.getServerId());
         assertEquals(310000,settings.getPbkdf2Iterations());
         assertEquals(5,settings.getMaxFailedAttempts());
@@ -27,11 +31,12 @@ public class AuthSettingsTest {
         assertTrue(settings.getLoginServers().contains("Login-01"));
         assertTrue(settings.getLobbyServers().contains("Lobby-01"));
         assertEquals(AuthSettings.LobbySelection.LEAST_PLAYERS,settings.getLobbySelection());
+        assertEquals(AuthSettings.LobbyRouteMode.AUTO,settings.getLobbyRouteMode());
     }
 
     @Test
     public void loadsBundledMysqlConfig() throws Exception {
-        MySqlSettings settings = MySqlSettings.load(load("auth/mysql.yml"));
+        MySqlSettings settings = MySqlSettings.load(load("moboxgame/auth/mysql.yml"));
         assertEquals("mg_auth_account",settings.getAccountTableName());
         assertTrue(settings.getJdbcUrl().startsWith("jdbc:mysql://127.0.0.1:3306/moboxgame?"));
     }

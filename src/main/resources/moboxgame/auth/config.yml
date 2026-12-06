@@ -3,8 +3,8 @@
 #后续启动只读取，不覆盖已有文件，因此可以放心保留自定义注释和未知配置项
 #修改配置后执行 /auth reload；消息通道、路由组等结构性修改建议完整重启代理
 
-#配置版本号
-configVersion: 1
+#配置版本号，使用短横线键名
+config-version: 1
 
 #插件身份配置
 identity:
@@ -70,8 +70,8 @@ sessions:
   kick-on-timeout: true
 
 #服务器路由
-#MoBoxGame-Proxy 负责真正的服务器组和负载均衡；这里配置同一组成员列表供 Auth
-#在 Proxy 尚未接管路由时完成基础传送。当 Proxy 启用时，AUTH_SUCCESS 消息会带上组名。
+#MoBoxGame-Proxy 存在时，登录成功后由 Proxy 统一选择并连接大厅；
+#Auth 不再同时发起 Bungee Connect，避免两个组件重复传送。
 routing:
   #登录服务器组名称，仅用于跨服消息和日志，不写死具体服务器地址
   login-group: "Login"
@@ -81,15 +81,21 @@ routing:
   login-servers:
     - "Login-01"
 
-  #大厅服务器组名称
+  #大厅服务器组名称，传给 MoBoxGame-Proxy 作为大厅路由目标
   lobby-group: "Lobby"
 
-  #登录成功后可选的大厅服务器名
-  #按所选策略从在线且有权访问的服务器中选择
+  #大厅路由权威模式：
+  #AUTO           - Proxy 存在时由 Proxy 路由，Proxy 不存在时使用 Auth 本地兼容路由
+  #PROXY          - 只允许 Proxy 路由；Proxy 未安装时登录成功但提示大厅路由失败
+  #LOCAL_FALLBACK - 仅作为无 Proxy 环境的兼容模式；检测到 Proxy 时仍强制由 Proxy 路由
+  lobby-route-mode: "AUTO"
+
+  #Auth 本地兼容路由可选的大厅服务器名
+  #PROXY 模式允许留空；AUTO 和 LOCAL_FALLBACK 模式至少配置一个
   lobby-servers:
     - "Lobby-01"
 
-  #大厅选择策略：
+  #Auth 本地兼容路由的大厅选择策略：
   #LEAST_PLAYERS - 选择当前在线人数最少的服务器
   #FIRST_AVAILABLE - 按列表顺序选择第一个可用服务器
   lobby-selection: "LEAST_PLAYERS"

@@ -7,13 +7,14 @@ import org.moboxmc.MoBoxGame.Auth.Config.AuthSettings;
 import org.moboxmc.MoBoxGame.Auth.MoBoxGameAuth;
 import org.moboxmc.MoBoxGame.Auth.Service.AuthService;
 import org.moboxmc.MoBoxGame.Auth.Session.AttemptLimiter;
+import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
 
 import java.util.UUID;
 
 /**
  * /login 与 /l。
  */
-public class LoginCommand extends Command {
+public final class LoginCommand extends Command {
     private final MoBoxGameAuth plugin;
 
     public LoginCommand(MoBoxGameAuth plugin) {
@@ -42,7 +43,7 @@ public class LoginCommand extends Command {
         }
         final AuthSettings settings = plugin.getSettings();
         if (args[0].length() > settings.getPasswordPolicy().getMaxLength()) {
-            plugin.sendMessage(player,"register.password-too-long",settings.getPasswordPolicy().getMaxLength());
+            plugin.sendMessage(player,"register.password-too-long",Placeholders.of("max",settings.getPasswordPolicy().getMaxLength()));
             return;
         }
         final UUID playerId = player.getUniqueId();
@@ -55,7 +56,7 @@ public class LoginCommand extends Command {
             return;
         }
         if (start.getStatus() == AttemptLimiter.Status.COOLDOWN) {
-            plugin.sendMessage(player,"login.cooldown",plugin.formatCooldown(start.getRemainingMillis()));
+            plugin.sendMessage(player,"login.cooldown",Placeholders.of("duration",plugin.formatCooldown(start.getRemainingMillis())));
             return;
         }
         final AuthService authService = plugin.getAuthService();
@@ -108,11 +109,11 @@ public class LoginCommand extends Command {
                 plugin.notifyProxyFailure(player,"NOT_REGISTERED",0L);
                 return;
             case WRONG_PASSWORD:
-                plugin.sendMessage(player,"login.wrong-password",result.getRemainingAttempts());
+                plugin.sendMessage(player,"login.wrong-password",Placeholders.of("remaining",result.getRemainingAttempts()));
                 plugin.notifyProxyFailure(player,"WRONG_PASSWORD",0L);
                 return;
             case LOCKED:
-                plugin.sendMessage(player,"login.locked",plugin.formatCooldown(result.getRetryAfterMillis()));
+                plugin.sendMessage(player,"login.locked",Placeholders.of("duration",plugin.formatCooldown(result.getRetryAfterMillis())));
                 plugin.notifyProxyFailure(player,"LOCKED",result.getRetryAfterMillis());
                 return;
             case BINDING_MISMATCH:

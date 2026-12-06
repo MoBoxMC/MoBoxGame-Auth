@@ -3,7 +3,7 @@ package org.moboxmc.MoBoxGame.Auth.Config;
 /**
  * 密码强度与二次确认规则。
  */
-public class PasswordPolicy {
+public final class PasswordPolicy {
     public enum ValidationResult {
         OK,
         TOO_SHORT,

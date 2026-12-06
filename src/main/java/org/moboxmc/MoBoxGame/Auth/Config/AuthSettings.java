@@ -13,12 +13,21 @@ import java.util.Locale;
  *
  * 每次重载创建新实例，命令和异步任务使用自己捕获的快照，避免运行中配置被拆开读取。
  */
-public class AuthSettings {
+public final class AuthSettings {
+    public static final int CURRENT_CONFIG_VERSION = 1;
+
     public enum LobbySelection {
         LEAST_PLAYERS,
         FIRST_AVAILABLE
     }
 
+    public enum LobbyRouteMode {
+        AUTO,
+        PROXY,
+        LOCAL_FALLBACK
+    }
+
+    private final int configVersion;
     private final String serverId;
     private final UsernamePolicy usernamePolicy;
     private final PasswordPolicy passwordPolicy;
@@ -37,8 +46,10 @@ public class AuthSettings {
     private final String lobbyGroup;
     private final List<String> lobbyServers;
     private final LobbySelection lobbySelection;
+    private final LobbyRouteMode lobbyRouteMode;
 
     private AuthSettings(Builder builder) {
+        this.configVersion = builder.configVersion;
         this.serverId = builder.serverId;
         this.usernamePolicy = builder.usernamePolicy;
         this.passwordPolicy = builder.passwordPolicy;
@@ -57,12 +68,14 @@ public class AuthSettings {
         this.lobbyGroup = builder.lobbyGroup;
         this.lobbyServers = Collections.unmodifiableList(builder.lobbyServers);
         this.lobbySelection = builder.lobbySelection;
+        this.lobbyRouteMode = builder.lobbyRouteMode;
     }
 
     public static AuthSettings load(Config config) {
         if (config == null) {
             throw new ConfigException("Auth 主配置不能为空");
         }
+        int configVersion = requireRange(config.getInt("config-version", CURRENT_CONFIG_VERSION), 1, 1000, "配置版本");
         int usernameMin = requireRange(config.getInt("security.username.min-length", 3), 1, 16, "用户名最小长度");
         int usernameMax = requireRange(config.getInt("security.username.max-length", 16), usernameMin, 16, "用户名最大长度");
         int passwordMin = requireRange(config.getInt("security.password.min-length", 6), 1, 128, "密码最小长度");
@@ -82,16 +95,18 @@ public class AuthSettings {
         String serverId = requireText(config.getString("identity.server-id", "auth-proxy"), "identity.server-id");
         String loginGroup = requireText(config.getString("routing.login-group", "Login"), "routing.login-group");
         String lobbyGroup = requireText(config.getString("routing.lobby-group", "Lobby"), "routing.lobby-group");
+        LobbyRouteMode routeMode = parseRouteMode(config.getString("routing.lobby-route-mode", "AUTO"));
         List<String> loginServers = cleanList(config.getStringList("routing.login-servers"));
         List<String> lobbyServers = cleanList(config.getStringList("routing.lobby-servers"));
         if (loginServers.isEmpty()) {
             throw new ConfigException("routing.login-servers 至少需要配置一个登录服务器");
         }
-        if (lobbyServers.isEmpty()) {
-            throw new ConfigException("routing.lobby-servers 至少需要配置一个大厅服务器");
+        if (lobbyServers.isEmpty() && routeMode != LobbyRouteMode.PROXY) {
+            throw new ConfigException("routing.lobby-servers 在 AUTO 或 LOCAL_FALLBACK 模式下至少需要配置一个大厅服务器");
         }
         LobbySelection selection = parseSelection(config.getString("routing.lobby-selection", "LEAST_PLAYERS"));
         Builder builder = new Builder();
+        builder.configVersion = configVersion;
         builder.serverId = serverId;
         builder.usernamePolicy = new UsernamePolicy(usernameMin, usernameMax);
         builder.passwordPolicy = new PasswordPolicy(
@@ -114,6 +129,7 @@ public class AuthSettings {
         builder.lobbyGroup = lobbyGroup;
         builder.lobbyServers = lobbyServers;
         builder.lobbySelection = selection;
+        builder.lobbyRouteMode = routeMode;
         return new AuthSettings(builder);
     }
 
@@ -129,6 +145,20 @@ public class AuthSettings {
             }
         }
         return result;
+    }
+
+    private static LobbyRouteMode parseRouteMode(String value) {
+        String normalized = value == null ? "AUTO" : value.trim().toUpperCase(Locale.ROOT);
+        if ("AUTO".equals(normalized)) {
+            return LobbyRouteMode.AUTO;
+        }
+        if ("PROXY".equals(normalized)) {
+            return LobbyRouteMode.PROXY;
+        }
+        if ("LOCAL_FALLBACK".equals(normalized)) {
+            return LobbyRouteMode.LOCAL_FALLBACK;
+        }
+        throw new ConfigException("routing.lobby-route-mode 只支持 AUTO、PROXY 或 LOCAL_FALLBACK");
     }
 
     private static LobbySelection parseSelection(String value) {
@@ -161,6 +191,10 @@ public class AuthSettings {
             throw new ConfigException(name + " 不能为空");
         }
         return value.trim();
+    }
+
+    public int getConfigVersion() {
+        return configVersion;
     }
 
     public String getServerId() {
@@ -235,7 +269,12 @@ public class AuthSettings {
         return lobbySelection;
     }
 
-    private static class Builder {
+    public LobbyRouteMode getLobbyRouteMode() {
+        return lobbyRouteMode;
+    }
+
+    private static final class Builder {
+        private int configVersion;
         private String serverId;
         private UsernamePolicy usernamePolicy;
         private PasswordPolicy passwordPolicy;
@@ -254,5 +293,6 @@ public class AuthSettings {
         private String lobbyGroup;
         private List<String> lobbyServers = new ArrayList<String>();
         private LobbySelection lobbySelection;
+        private LobbyRouteMode lobbyRouteMode;
     }
 }

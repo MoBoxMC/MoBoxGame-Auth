@@ -14,11 +14,13 @@ import org.moboxmc.MoBoxGame.Auth.Config.AuthSettings;
 import org.moboxmc.MoBoxGame.Auth.Config.MySqlSettings;
 import org.moboxmc.MoBoxGame.Auth.Database.MySqlAccountRepository;
 import org.moboxmc.MoBoxGame.Auth.Listener.AuthListener;
+import org.moboxmc.MoBoxGame.Auth.Routing.LobbyRoutePolicy;
 import org.moboxmc.MoBoxGame.Auth.Routing.ServerRouter;
 import org.moboxmc.MoBoxGame.Auth.Service.AuthService;
 import org.moboxmc.MoBoxGame.Auth.Session.AttemptLimiter;
 import org.moboxmc.MoBoxGame.Auth.Session.AuthSession;
 import org.moboxmc.MoBoxGame.Auth.Session.AuthSessionManager;
+import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
 import org.moboxmc.MoBoxGame.Lib.Bungee.BungeePlatformAdapter;
 import org.moboxmc.MoBoxGame.Lib.Config.Config;
 import org.moboxmc.MoBoxGame.Lib.Config.ConfigTemplate;
@@ -41,14 +43,16 @@ import java.io.File;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.file.Path;
+import java.util.Map;
 
 /**
  * MoBoxGame-Auth 主插件。
  *
  * 认证状态只保存在 Bungee 内存；账号密码哈希与登录失败计数保存在 MySQL。
  */
-public class MoBoxGameAuth extends Plugin {
+public final class MoBoxGameAuth extends Plugin {
     private static final long TICK_MILLIS = 1000L;
+    private static final String PROXY_PLUGIN_NAME = "MoBoxGame-Proxy";
 
     private BungeePlatformAdapter platform;
     private YamlConfigService configService;
@@ -73,8 +77,8 @@ public class MoBoxGameAuth extends Plugin {
         try {
             configService = new YamlConfigService(
                     dataFolder.toPath(),
-                    "auth/config.yml",
-                    "auth/messages.yml");
+                    "moboxgame/auth/config.yml",
+                    "moboxgame/auth/messages.yml");
             settings = AuthSettings.load(configService.getConfig());
             platform = new BungeePlatformAdapter(this,settings.getServerId());
             lib = new MoBoxGameLib(platform,configService);
@@ -83,9 +87,11 @@ public class MoBoxGameAuth extends Plugin {
             initializeDatabase();
             registerCommandsAndListeners();
             startSessionTicker();
-            log("console.starting",null);
+            log("console.starting");
             if (databaseReady) {
-                log("console.ready",new Object[]{settings.getLoginGroup(),settings.getLobbyGroup()});
+                log("console.ready",Placeholders.of(
+                        "login-group",settings.getLoginGroup(),
+                        "lobby-group",settings.getLobbyGroup()));
             }
         } catch (RuntimeException e) {
             platformLoggerError("MoBoxGame-Auth 启动失败",e);
@@ -102,7 +108,7 @@ public class MoBoxGameAuth extends Plugin {
         }
         if (lib != null) {
             lib.stop();
-            log("console.stopped",null);
+            log("console.stopped");
         }
         sessions.clear();
         attemptLimiter.clear();
@@ -120,8 +126,8 @@ public class MoBoxGameAuth extends Plugin {
             this.authService = newAuthService;
             this.router = new ServerRouter(getProxy(),newSettings);
             this.databaseReady = true;
-            log("console.database-ready",new Object[]{repository.getTableName()});
-            log("console.reloaded",null);
+            log("console.database-ready",Placeholders.of("table",repository.getTableName()));
+            log("console.reloaded");
             return true;
         } catch (Exception e) {
             databaseReady = authService != null;
@@ -137,17 +143,17 @@ public class MoBoxGameAuth extends Plugin {
             repository.initSchema();
             this.authService = new AuthService(settings,repository);
             this.databaseReady = true;
-            log("console.database-ready",new Object[]{repository.getTableName()});
+            log("console.database-ready",Placeholders.of("table",repository.getTableName()));
         } catch (Exception e) {
             this.databaseReady = false;
-            log("console.database-failed",null);
+            log("console.database-failed");
             platformLoggerError("账号数据库初始化失败",e);
         }
     }
 
     private Config loadMySqlConfig() {
         Path path = getDataFolder().toPath().resolve("mysql.yml");
-        ConfigTemplate.copyIfMissing(path,"auth/mysql.yml");
+        ConfigTemplate.copyIfMissing(path,"moboxgame/auth/mysql.yml");
         return new YamlConfig(path,new Yaml(new SafeConstructor(new LoaderOptions())));
     }
 
@@ -175,19 +181,19 @@ public class MoBoxGameAuth extends Plugin {
         AuthSettings current = settings;
         for (ProxiedPlayer player : getProxy().getPlayers()) {
             AuthSession session = sessions.getOrStart(player.getUniqueId(),now);
-            if (session == null || session.isAuthenticated()) {
+            if (session == null || session.isAuthenticated() || session.isExpired()) {
                 continue;
             }
             long joinedAt = session.getJoinedAt();
             if (current.isKickOnTimeout()
                     && now - joinedAt >= current.getSessionTimeoutSeconds() * 1000L) {
-                player.disconnect(TextComponent.fromLegacyText(getMessages().get("login.timeout-kick")));
+                expireSession(player,session);
                 continue;
             }
             long reminderMillis = current.getReminderSeconds() * 1000L;
             if (session.getLastReminderAt() <= 0L
                     || now - session.getLastReminderAt() >= reminderMillis) {
-                sendRaw(player,getMessages().getWithPrefix("login.remind"));
+                sendMessage(player,"login.remind");
                 session.markReminder(now);
             }
         }
@@ -199,8 +205,19 @@ public class MoBoxGameAuth extends Plugin {
         ensureLoginServer(player);
     }
 
+    private void expireSession(ProxiedPlayer player, AuthSession session) {
+        if (session == null || session.isExpired()) {
+            return;
+        }
+        session.markExpired();
+        attemptLimiter.remove(player.getUniqueId());
+        notifyProxyFailure(player,"SESSION_TIMEOUT",0L);
+        log("console.session-timeout",Placeholders.of("player",player.getName()));
+        player.disconnect(TextComponent.fromLegacyText(getMessages().get("login.timeout-kick")));
+    }
+
     public void ensureLoginServer(final ProxiedPlayer player) {
-        if (sessions.isAuthenticated(player.getUniqueId())) {
+        if (sessions.isAuthenticated(player.getUniqueId()) || isSessionExpired(player)) {
             return;
         }
         ServerInfo current = player.getServer() == null ? null : player.getServer().getInfo();
@@ -209,13 +226,14 @@ public class MoBoxGameAuth extends Plugin {
         }
         final ServerInfo loginServer = router.chooseLoginServer(player);
         if (loginServer == null) {
-            sendRaw(player,getMessages().getWithPrefix("login.no-login-server"));
+            sendMessage(player,"login.no-login-server");
             return;
         }
         platform.getScheduler().runSyncLater(new Runnable() {
             @Override
             public void run() {
-                if (!active || !player.isConnected() || sessions.isAuthenticated(player.getUniqueId())) {
+                if (!active || !player.isConnected() || sessions.isAuthenticated(player.getUniqueId())
+                        || isSessionExpired(player)) {
                     return;
                 }
                 ServerInfo now = player.getServer() == null ? null : player.getServer().getInfo();
@@ -227,38 +245,81 @@ public class MoBoxGameAuth extends Plugin {
     }
 
     public boolean completeAuthentication(final ProxiedPlayer player, String successMessageKey) {
-        if (player == null || !player.isConnected()) {
+        if (player == null || !player.isConnected() || isSessionExpired(player)) {
             return false;
+        }
+        LobbyRoutePolicy.Owner owner = LobbyRoutePolicy.resolve(
+                settings.getLobbyRouteMode(),
+                isProxyInstalled());
+        if (owner == LobbyRoutePolicy.Owner.PROXY_MISSING) {
+            return failLobbyRoute(player,null,"proxy-missing");
+        }
+        ServerInfo fallbackLobby = null;
+        if (owner == LobbyRoutePolicy.Owner.AUTH_FALLBACK) {
+            fallbackLobby = router.chooseLobbyServer(player);
+            if (fallbackLobby == null) {
+                return failLobbyRoute(player,null,"no-fallback-server");
+            }
         }
         sessions.markAuthenticated(player.getUniqueId(),System.currentTimeMillis());
         attemptLimiter.resetCooldown(player.getUniqueId());
-        sendRaw(player,getMessages().getWithPrefix(successMessageKey));
-        ServerInfo lobby = router.chooseLobbyServer(player);
-        notifyProxySuccess(player,lobby);
-        log("console.auth-success",new Object[]{player.getName()});
-        if (lobby == null) {
-            sendRaw(player,getMessages().getWithPrefix("login.route-failed"));
-            platformLoggerWarn("没有可用的大厅服务器：" + player.getName());
-            return false;
+        if (owner == LobbyRoutePolicy.Owner.PROXY) {
+            if (!notifyProxySuccess(player,null,owner)) {
+                sessions.start(player.getUniqueId(),System.currentTimeMillis());
+                return failLobbyRoute(player,null,"proxy-message-failed");
+            }
+            sendMessage(player,successMessageKey);
+            log("console.auth-success",Placeholders.of(
+                    "player",player.getName(),
+                    "route",LobbyRoutePolicy.displayName(owner)));
+            return true;
         }
+        sendMessage(player,successMessageKey);
+        log("console.auth-success",Placeholders.of(
+                "player",player.getName(),
+                "route",LobbyRoutePolicy.displayName(owner)));
+        routeToLobbyLocally(player,fallbackLobby);
+        return true;
+    }
+
+    private void routeToLobbyLocally(final ProxiedPlayer player, final ServerInfo lobby) {
+        final String currentServer = player.getServer() == null ? "-" : player.getServer().getInfo().getName();
         player.connect(lobby,new Callback<Boolean>() {
             @Override
             public void done(Boolean result, Throwable error) {
                 if (result != null && result.booleanValue()) {
                     return;
                 }
-                platformLoggerWarn("玩家 " + player.getName() + " 转向大厅失败");
+                String reason = error == null ? "connect-failed" : error.getClass().getSimpleName();
+                if (player.isConnected()) {
+                    sessions.start(player.getUniqueId(),System.currentTimeMillis());
+                    attemptLimiter.resetCooldown(player.getUniqueId());
+                }
+                log("console.route-failed",Placeholders.of(
+                        "player",player.getName(),
+                        "current",currentServer,
+                        "target",lobby.getName(),
+                        "reason",reason));
                 platform.getScheduler().runSync(new Runnable() {
                     @Override
                     public void run() {
                         if (player.isConnected()) {
-                            sendRaw(player,getMessages().getWithPrefix("login.route-failed"));
+                            sendMessage(player,"login.route-failed");
                         }
                     }
                 });
             }
         });
-        return true;
+    }
+
+    private boolean failLobbyRoute(ProxiedPlayer player, ServerInfo target, String reason) {
+        sendMessage(player,"login.route-failed");
+        log("console.route-failed",Placeholders.of(
+                "player",player.getName(),
+                "current",player.getServer() == null ? "-" : player.getServer().getInfo().getName(),
+                "target",target == null ? "-" : target.getName(),
+                "reason",reason));
+        return false;
     }
 
     public void notifyProxyFailure(ProxiedPlayer player, String reason, long retryAfterMillis) {
@@ -283,7 +344,7 @@ public class MoBoxGameAuth extends Plugin {
         }
     }
 
-    private void notifyProxySuccess(ProxiedPlayer player, ServerInfo lobbyServer) {
+    private boolean notifyProxySuccess(ProxiedPlayer player, ServerInfo lobbyServer, LobbyRoutePolicy.Owner owner) {
         try {
             AuthSuccessPayload payload = new AuthSuccessPayload();
             payload.setPlayerUuid(player.getUniqueId());
@@ -297,9 +358,11 @@ public class MoBoxGameAuth extends Plugin {
             message.put("lobbyGroup",settings.getLobbyGroup());
             message.put("destinationServer",lobbyServer == null ? "" : lobbyServer.getName());
             message.put("authenticatedAt",System.currentTimeMillis());
-            publishProxyMessage(player,message);
+            message.put("routeOwner",LobbyRoutePolicy.code(owner));
+            return publishProxyMessage(player,message);
         } catch (ProtocolException e) {
             platformLoggerWarn("生成 AUTH_SUCCESS 消息失败");
+            return false;
         }
     }
 
@@ -309,43 +372,53 @@ public class MoBoxGameAuth extends Plugin {
      * 这样 MoBoxGame-Proxy 可以继续使用 Lib 的 MessageBus 监听 moboxgame:network，
      * 同时消息仍保留标准协议信封。
      */
-    private void publishProxyMessage(ProxiedPlayer player, NetworkMessage message) {
+    private boolean publishProxyMessage(ProxiedPlayer player, NetworkMessage message) {
         try {
             MessageCodec codec = lib.getMessageCodec();
             byte[] data = codec.encode(message);
-            if (player.getServer() != null) {
-                PluginMessageEvent event = new PluginMessageEvent(
-                        player.getServer(),
-                        player,
-                        lib.getChannel(),
-                        data);
-                getProxy().getPluginManager().callEvent(event);
-            } else {
-                lib.getMessageBus().sendToProxy(player.getUniqueId(),message);
+            if (player.getServer() == null) {
+                return false;
             }
+            PluginMessageEvent event = new PluginMessageEvent(
+                    player.getServer(),
+                    player,
+                    lib.getChannel(),
+                    data);
+            getProxy().getPluginManager().callEvent(event);
+            return true;
         } catch (ProtocolException e) {
             platformLoggerWarn("发布跨服认证消息失败");
+            return false;
+        } catch (RuntimeException e) {
+            platform.getLogger().error("发布跨服认证消息异常",e);
+            return false;
         }
     }
 
     public void sendLoginPrompt(ProxiedPlayer player) {
-        if (player == null || !player.isConnected()) {
+        if (player == null || !player.isConnected() || isSessionExpired(player)) {
             return;
         }
-        sendRaw(player,getMessages().getWithPrefix("login.prompt-line-1"));
-        sendRaw(player,getMessages().getWithPrefix("login.prompt-line-2"));
-        sendRaw(player,getMessages().getWithPrefix("login.prompt-line-3"));
+        sendMessage(player,"login.prompt-line-1");
+        sendMessage(player,"login.prompt-line-2");
+        sendMessage(player,"login.prompt-line-3");
     }
 
     public void sendRestrictionNotice(ProxiedPlayer player) {
         if (player != null && player.isConnected()) {
-            sendRaw(player,getMessages().getWithPrefix("login.server-restricted"));
+            sendMessage(player,"login.server-restricted");
         }
     }
 
-    public void sendMessage(CommandSender sender, String key, Object... args) {
+    public void sendMessage(CommandSender sender, String key) {
         if (sender != null) {
-            sendRaw(sender,getMessages().getWithPrefix(key,args));
+            sendRaw(sender,getMessages().prefix() + getMessages().get(key));
+        }
+    }
+
+    public void sendMessage(CommandSender sender, String key, Map<String,?> placeholders) {
+        if (sender != null) {
+            sendRaw(sender,getMessages().prefix() + getMessages().get(key,placeholders));
         }
     }
 
@@ -375,11 +448,25 @@ public class MoBoxGameAuth extends Plugin {
         return inetAddress.getAddress().getHostAddress();
     }
 
-    public void log(String key, Object[] args) {
+    public void log(String key) {
         if (lib != null) {
-            String message = getMessages().get(key,args);
-            platform.getLogger().info(message);
+            platform.getLogger().info(getMessages().get(key));
         }
+    }
+
+    public void log(String key, Map<String,?> placeholders) {
+        if (lib != null) {
+            platform.getLogger().info(getMessages().get(key,placeholders));
+        }
+    }
+
+    private boolean isSessionExpired(ProxiedPlayer player) {
+        AuthSession session = sessions.get(player.getUniqueId());
+        return session != null && session.isExpired();
+    }
+
+    private boolean isProxyInstalled() {
+        return getProxy().getPluginManager().getPlugin(PROXY_PLUGIN_NAME) != null;
     }
 
     private void platformLoggerError(String context, Throwable throwable) {

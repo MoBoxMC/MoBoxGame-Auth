@@ -3,7 +3,7 @@ package org.moboxmc.MoBoxGame.Auth.Model;
 /**
  * 一次登录失败后的数据库状态。
  */
-public class FailureRecord {
+public final class FailureRecord {
     private final int failedAttempts;
     private final long lockedUntil;
 
