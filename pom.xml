@@ -45,25 +45,11 @@
             <groupId>org.moboxmc</groupId>
             <artifactId>MoBoxGame-Lib-Bungee</artifactId>
             <version>${moboxgame.lib.version}</version>
+            <scope>provided</scope>
             <exclusions>
                 <exclusion>
                     <groupId>net.md-5</groupId>
                     <artifactId>bungeecord-api</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
-            <groupId>org.moboxmc</groupId>
-            <artifactId>MoBoxGame-Lib-Core</artifactId>
-            <version>${moboxgame.lib.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>com.google.code.gson</groupId>
-                    <artifactId>gson</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>org.yaml</groupId>
-                    <artifactId>snakeyaml</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
@@ -91,11 +77,13 @@
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
             <version>${gson.version}</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
             <version>${snakeyaml.version}</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>com.mysql</groupId>
@@ -156,6 +144,12 @@
                         <configuration>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <shadedArtifactAttached>false</shadedArtifactAttached>
+                            <artifactSet>
+                                <excludes>
+                                    <exclude>org.moboxmc:MoBoxGame-Lib-Bungee</exclude>
+                                    <exclude>org.moboxmc:MoBoxGame-Lib-Core</exclude>
+                                </excludes>
+                            </artifactSet>
                             <filters>
                                 <filter>
                                     <artifact>*:*</artifact>
@@ -169,14 +163,6 @@
                                 </filter>
                             </filters>
                             <relocations>
-                                <relocation>
-                                    <pattern>com.google.gson</pattern>
-                                    <shadedPattern>org.moboxmc.moboxgame.auth.shaded.gson</shadedPattern>
-                                </relocation>
-                                <relocation>
-                                    <pattern>org.yaml.snakeyaml</pattern>
-                                    <shadedPattern>org.moboxmc.moboxgame.auth.shaded.snakeyaml</shadedPattern>
-                                </relocation>
                                 <relocation>
                                     <pattern>com.mysql</pattern>
                                     <shadedPattern>org.moboxmc.moboxgame.auth.shaded.mysql</shadedPattern>

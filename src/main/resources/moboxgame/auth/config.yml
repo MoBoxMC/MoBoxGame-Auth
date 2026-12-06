@@ -100,15 +100,9 @@ routing:
   #FIRST_AVAILABLE - 按列表顺序选择第一个可用服务器
   lobby-selection: "LEAST_PLAYERS"
 
-#跨服消息
-#通道和协议版本由 MoBoxGame-Lib 统一管理，不要在这里另写一套 Redis 或自定义队列
-protocol:
-  version: 1
-  channel: "moboxgame:network"
-
-#调试日志
-#开启后会输出更多状态信息，但任何情况下都不会输出密码、密码哈希或数据库密码
-debug: false
+#跨服消息与调试日志
+#协议版本、消息通道和 debug 开关统一由共享插件 plugins/MoBoxGame-Lib/config.yml 管理
+#Auth 不再保存第二份协议配置，也不自行创建或停止 Lib
 
 #消息文件
 messages:

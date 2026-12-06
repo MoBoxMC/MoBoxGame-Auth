@@ -3,7 +3,6 @@ package org.moboxmc.MoBoxGame.Auth.Config;
 import org.junit.Test;
 import org.moboxmc.MoBoxGame.Lib.Config.Config;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
-import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
@@ -41,6 +40,7 @@ public class AuthSettingsTest {
         assertTrue(settings.getJdbcUrl().startsWith("jdbc:mysql://127.0.0.1:3306/moboxgame?"));
     }
 
+    @SuppressWarnings("deprecation")
     private Config load(String resource) throws Exception {
         Path path = Files.createTempFile("moboxgame-auth-", ".yml");
         try {
@@ -53,7 +53,7 @@ public class AuthSettingsTest {
             } finally {
                 input.close();
             }
-            return new YamlConfig(path,new Yaml(new SafeConstructor(new LoaderOptions())));
+            return new YamlConfig(path,new Yaml(new SafeConstructor()));
         } finally {
             Files.deleteIfExists(path);
         }

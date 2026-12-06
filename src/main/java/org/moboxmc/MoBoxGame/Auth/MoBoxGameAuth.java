@@ -10,6 +10,7 @@ import net.md_5.bungee.api.plugin.Plugin;
 import org.moboxmc.MoBoxGame.Auth.Command.AuthAdminCommand;
 import org.moboxmc.MoBoxGame.Auth.Command.LoginCommand;
 import org.moboxmc.MoBoxGame.Auth.Command.RegisterCommand;
+import org.moboxmc.MoBoxGame.Auth.Config.AuthConfigService;
 import org.moboxmc.MoBoxGame.Auth.Config.AuthSettings;
 import org.moboxmc.MoBoxGame.Auth.Config.MySqlSettings;
 import org.moboxmc.MoBoxGame.Auth.Database.MySqlAccountRepository;
@@ -21,13 +22,14 @@ import org.moboxmc.MoBoxGame.Auth.Session.AttemptLimiter;
 import org.moboxmc.MoBoxGame.Auth.Session.AuthSession;
 import org.moboxmc.MoBoxGame.Auth.Session.AuthSessionManager;
 import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
-import org.moboxmc.MoBoxGame.Lib.Bungee.BungeePlatformAdapter;
+import org.moboxmc.MoBoxGame.Lib.API.LibApi;
+import org.moboxmc.MoBoxGame.Lib.Bungee.BungeeLibProvider;
 import org.moboxmc.MoBoxGame.Lib.Config.Config;
-import org.moboxmc.MoBoxGame.Lib.Config.ConfigTemplate;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
-import org.moboxmc.MoBoxGame.Lib.Config.YamlConfigService;
-import org.moboxmc.MoBoxGame.Lib.MoBoxGameLib;
+import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
+import org.moboxmc.MoBoxGame.Lib.Message.YamlMessageService;
 import org.moboxmc.MoBoxGame.Lib.Platform.LibTask;
+import org.moboxmc.MoBoxGame.Lib.Platform.PlatformAdapter;
 import org.moboxmc.MoBoxGame.Lib.Protocol.MessageCodec;
 import org.moboxmc.MoBoxGame.Lib.Protocol.MessageType;
 import org.moboxmc.MoBoxGame.Lib.Protocol.NetworkMessage;
@@ -35,7 +37,6 @@ import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.AuthFailurePayload;
 import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.AuthSuccessPayload;
 import org.moboxmc.MoBoxGame.Lib.Protocol.ProtocolException;
 import org.moboxmc.MoBoxGame.Lib.Util.TimeUtil;
-import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
@@ -52,11 +53,13 @@ import java.util.Map;
  */
 public final class MoBoxGameAuth extends Plugin {
     private static final long TICK_MILLIS = 1000L;
+    private static final String LIB_PLUGIN_NAME = "MoBoxGame-Lib";
     private static final String PROXY_PLUGIN_NAME = "MoBoxGame-Proxy";
 
-    private BungeePlatformAdapter platform;
-    private YamlConfigService configService;
-    private MoBoxGameLib lib;
+    private PlatformAdapter platform;
+    private AuthConfigService configService;
+    private MessageService messages;
+    private LibApi lib;
     private volatile AuthSettings settings;
     private volatile AuthService authService;
     private volatile ServerRouter router;
@@ -75,14 +78,11 @@ public final class MoBoxGameAuth extends Plugin {
             throw new IllegalStateException("无法创建插件数据目录：" + dataFolder);
         }
         try {
-            configService = new YamlConfigService(
-                    dataFolder.toPath(),
-                    "moboxgame/auth/config.yml",
-                    "moboxgame/auth/messages.yml");
+            configService = new AuthConfigService(dataFolder.toPath());
+            messages = new YamlMessageService(configService.getMessages());
             settings = AuthSettings.load(configService.getConfig());
-            platform = new BungeePlatformAdapter(this,settings.getServerId());
-            lib = new MoBoxGameLib(platform,configService);
-            lib.start();
+            lib = requireSharedLib();
+            platform = lib.getPlatform();
             router = new ServerRouter(getProxy(),settings);
             initializeDatabase();
             registerCommandsAndListeners();
@@ -106,8 +106,7 @@ public final class MoBoxGameAuth extends Plugin {
             tickTask.cancel();
             tickTask = null;
         }
-        if (lib != null) {
-            lib.stop();
+        if (platform != null) {
             log("console.stopped");
         }
         sessions.clear();
@@ -116,7 +115,8 @@ public final class MoBoxGameAuth extends Plugin {
 
     public boolean reloadPlugin() {
         try {
-            lib.reload();
+            configService.reload();
+            messages = new YamlMessageService(configService.getMessages());
             AuthSettings newSettings = AuthSettings.load(configService.getConfig());
             MySqlSettings mysqlSettings = MySqlSettings.load(loadMySqlConfig());
             MySqlAccountRepository repository = new MySqlAccountRepository(mysqlSettings);
@@ -151,10 +151,11 @@ public final class MoBoxGameAuth extends Plugin {
         }
     }
 
+    @SuppressWarnings("deprecation")
     private Config loadMySqlConfig() {
         Path path = getDataFolder().toPath().resolve("mysql.yml");
-        ConfigTemplate.copyIfMissing(path,"moboxgame/auth/mysql.yml");
-        return new YamlConfig(path,new Yaml(new SafeConstructor(new LoaderOptions())));
+        AuthConfigService.copyResourceIfMissing(path,AuthConfigService.MYSQL_RESOURCE);
+        return new YamlConfig(path,new Yaml(new SafeConstructor()));
     }
 
     private void registerCommandsAndListeners() {
@@ -334,10 +335,10 @@ public final class MoBoxGameAuth extends Plugin {
             payload.setRetryAfterMillis(retryAfterMillis);
             NetworkMessage message = NetworkMessage.create(
                     MessageType.AUTH_FAILURE,
-                    platform.getServerId(),
+                    settings.getServerId(),
                     "proxy");
             message.getPayload().putAll(lib.getPayloadCodec().encode(payload));
-            message.put("authServer",platform.getServerId());
+            message.put("authServer",settings.getServerId());
             publishProxyMessage(player,message);
         } catch (ProtocolException e) {
             platformLoggerWarn("生成 AUTH_FAILURE 消息失败");
@@ -352,7 +353,7 @@ public final class MoBoxGameAuth extends Plugin {
             payload.setServerId(player.getServer() == null ? "" : player.getServer().getInfo().getName());
             NetworkMessage message = NetworkMessage.create(
                     MessageType.AUTH_SUCCESS,
-                    platform.getServerId(),
+                    settings.getServerId(),
                     "proxy");
             message.getPayload().putAll(lib.getPayloadCodec().encode(payload));
             message.put("lobbyGroup",settings.getLobbyGroup());
@@ -449,15 +450,27 @@ public final class MoBoxGameAuth extends Plugin {
     }
 
     public void log(String key) {
-        if (lib != null) {
+        if (platform != null && messages != null) {
             platform.getLogger().info(getMessages().get(key));
         }
     }
 
     public void log(String key, Map<String,?> placeholders) {
-        if (lib != null) {
+        if (platform != null && messages != null) {
             platform.getLogger().info(getMessages().get(key,placeholders));
         }
+    }
+
+    private LibApi requireSharedLib() {
+        Plugin libPlugin = getProxy().getPluginManager().getPlugin(LIB_PLUGIN_NAME);
+        if (!(libPlugin instanceof BungeeLibProvider)) {
+            throw new IllegalStateException("MoBoxGame-Lib 共享插件未加载");
+        }
+        LibApi shared = ((BungeeLibProvider) libPlugin).getLibApi();
+        if (shared == null || !shared.isStarted()) {
+            throw new IllegalStateException("MoBoxGame-Lib 尚未完成启用");
+        }
+        return shared;
     }
 
     private boolean isSessionExpired(ProxiedPlayer player) {
@@ -511,15 +524,15 @@ public final class MoBoxGameAuth extends Plugin {
         return attemptLimiter;
     }
 
-    public MoBoxGameLib getLib() {
+    public LibApi getLib() {
         return lib;
     }
 
-    public BungeePlatformAdapter getPlatform() {
+    public PlatformAdapter getPlatform() {
         return platform;
     }
 
-    public org.moboxmc.MoBoxGame.Lib.Message.MessageService getMessages() {
-        return lib.getMessages();
+    public MessageService getMessages() {
+        return messages;
     }
 }

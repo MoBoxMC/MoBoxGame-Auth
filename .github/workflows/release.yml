@@ -34,6 +34,19 @@ jobs:
         run: |
           chmod +x mvnw
           ./mvnw -B clean verify
+      - name: Verify shared Lib is not bundled
+        run: |
+          JAR=$(ls -1 target/MoBoxGame-Auth-*.jar | head -n 1)
+          test -n "$JAR"
+          if jar tf "$JAR" | grep -q '^org/moboxmc/MoBoxGame/Lib/'; then
+            echo "Auth JAR must not contain MoBoxGame-Lib classes"
+            jar tf "$JAR" | grep '^org/moboxmc/MoBoxGame/Lib/' | head
+            exit 1
+          fi
+          for required in plugin.yml moboxgame/auth/config.yml moboxgame/auth/messages.yml moboxgame/auth/mysql.yml; do
+            jar tf "$JAR" | grep -qx "$required"
+          done
+          unzip -p "$JAR" plugin.yml | grep -q 'MoBoxGame-Lib'
       - name: Create checksums
         run: |
           sha256sum target/MoBoxGame-Auth-*.jar > SHA256SUMS.txt

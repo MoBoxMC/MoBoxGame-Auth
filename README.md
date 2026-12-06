@@ -17,9 +17,10 @@ MoBoxGame BungeeCord 离线账号认证插件。
 
 - 业务代码保持 Java 8 风格。
 - 当前基于 `bungeecord-api:1.16-R0.4` 构建，使用 JDK 8，产物字节码目标为 Java 8。
-- 依赖 `MoBoxGame-Lib-Bungee:0.1.0-SNAPSHOT` 与 `MoBoxGame-Lib-Core:0.1.0-SNAPSHOT`。
-- Lib、Gson、SnakeYAML、MySQL Connector/J 和 protobuf 被打包并重定位到插件内部命名空间。
-- BungeeCord API 为 `provided`，不进入最终 jar。
+- `MoBoxGame-Lib-Bungee:0.1.0-SNAPSHOT` 为 `provided`，由共享 `MoBoxGame-Lib` 插件在运行时提供。
+- Auth JAR 不包含 `org/moboxmc/MoBoxGame/Lib/**`，不再 shade Lib。
+- Auth 通过 `BungeeLibProvider` 获取共享 `LibApi`，不自行创建或停止 Lib。
+- MySQL Connector/J 和 protobuf 被打包并重定位；Gson、SnakeYAML 与 BungeeCord API 由代理运行时提供。
 
 ## 构建
 
@@ -53,13 +54,16 @@ D:\CodeX\Projects\MoBoxGames\.m2repo
 target/MoBoxGame-Auth-0.1.0-SNAPSHOT.jar
 ```
 
+CI 会检查 JAR 中不存在 `org/moboxmc/MoBoxGame/Lib/**`，并确认 `plugin.yml`、`moboxgame/auth/*` 资源与共享 Lib 依赖声明完整。
+
 ## 运行前准备
 
 1. 在 MySQL 中创建数据库，账号只需要目标库的建表与读写权限。
-2. 将 jar 放入 BungeeCord `plugins/`。
-3. 启动一次后编辑 `plugins/MoBoxGame-Auth/config.yml`、`mysql.yml`、`messages.yml`。
-4. 将 `routing.login-servers` 和 `routing.lobby-servers` 改成 Bungee `config.yml` 中真实服务器名，并按部署方式设置 `routing.lobby-route-mode`。
-5. 重启代理并完成注册登录测试。
+2. 将 `MoBoxGame-Lib-Bungee-0.1.0-SNAPSHOT.jar` 放入 BungeeCord `plugins/`。
+3. 将 `MoBoxGame-Auth-0.1.0-SNAPSHOT.jar` 放入同一 `plugins/`，Auth 依赖共享 `MoBoxGame-Lib`。
+4. 启动一次后编辑 `plugins/MoBoxGame-Auth/config.yml`、`mysql.yml`、`messages.yml`。
+5. 将 `routing.login-servers` 和 `routing.lobby-servers` 改成 Bungee `config.yml` 中真实服务器名，并按部署方式设置 `routing.lobby-route-mode`。
+6. 在 `plugins/MoBoxGame-Lib/config.yml` 中配置共享协议通道、协议版本和 debug；重启代理并完成注册登录测试。
 
 ## 管理员命令
 

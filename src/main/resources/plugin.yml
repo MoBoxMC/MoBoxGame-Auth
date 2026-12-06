@@ -3,6 +3,8 @@ main: org.moboxmc.MoBoxGame.Auth.MoBoxGameAuth
 version: 0.1.0-SNAPSHOT
 author: MoBoxMC
 description: MoBoxGame BungeeCord 离线账号认证插件
+depends:
+  - MoBoxGame-Lib
 softdepend:
   - MoBoxGame-Proxy
 
