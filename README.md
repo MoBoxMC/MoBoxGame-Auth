@@ -1,80 +1,73 @@
 # MoBoxGame-Auth
 
-MoBoxGame BungeeCord 离线账号认证插件。
+MoBoxGame-Auth 是用于 BungeeCord 离线服务器的账号注册与登录插件。
 
-## 第一版能力
+玩家连接代理后必须先注册或登录。认证成功前只能停留在登录服务器组；认证成功后由 Proxy 或 Auth 本地兼容路由进入大厅。
 
-- `/login`、`/l`、`/register`、`/reg` 四个玩家命令。
-- PBKDF2WithHmacSHA256 密码哈希，数据库不保存明文密码。
-- MySQL 账号表、UUID 绑定、失败次数与锁定时间持久化。
-- 未登录玩家限制在配置的登录服务器组；Proxy 存在时由 Proxy 独占登录后的大厅路由，Auth 本地兼容路由仅用于无 Proxy 环境。
-- 登录成功与失败通过 `moboxgame:network` 协议通知同代理上的 MoBoxGame-Proxy。
-- `/auth reset`、`/auth unbind`、`/auth info`、`/auth reload` 管理员命令。
-- 全中文配置、消息和完整注释。
-- 不使用 Redis。
+## 运行前提
 
-## 技术基线
+- BungeeCord 使用离线模式。
+- 安装共享 `MoBoxGame-Lib` Bungee 插件。
+- 可选安装 `MoBoxGame-Proxy`。安装后建议由 Proxy 统一负责大厅路由。
+- 准备一个已创建的 MySQL 数据库，并授予插件账号建表和读写权限。
+- `routing.login-servers` 必须与 BungeeCord 登录服务器名一致；使用 Auth 本地大厅兼容路由时，`routing.lobby-servers` 也必须与真实大厅服务器名一致。
 
-- 业务代码保持 Java 8 风格。
-- 当前基于 `bungeecord-api:1.16-R0.4` 构建，使用 JDK 8，产物字节码目标为 Java 8。
-- `MoBoxGame-Lib-Bungee:0.1.0-SNAPSHOT` 为 `provided`，由共享 `MoBoxGame-Lib` 插件在运行时提供。
-- Auth JAR 不包含 `org/moboxmc/MoBoxGame/Lib/**`，不再 shade Lib。
-- Auth 通过 `BungeeLibProvider` 获取共享 `LibApi`，不自行创建或停止 Lib。
-- MySQL Connector/J 和 protobuf 被打包并重定位；Gson 与 BungeeCord API 由代理运行时提供。
+## 注册与登录
 
-## 构建
-
-工作区约定的本地 Maven 仓库为：
+### 注册
 
 ```text
-D:\CodeX\Projects\MoBoxGames\.m2repo
+/register <密码> <重复密码>
+/reg <密码> <重复密码>
 ```
 
-构建：
+注册成功后账号会自动登录，并进入大厅路由流程。
 
-```powershell
-.\build.ps1
-```
+默认密码要求：
 
-仅使用已安装的 Lib 构建：
+- 长度 6-64 个字符。
+- 不能包含空格。
+- 必须同时包含字母和数字。
+- 不能与用户名相同。
+- 两次输入必须一致。
 
-```powershell
-.\build.ps1 -SkipLibBuild
-```
+用户名使用 3-16 位字母、数字或下划线。
 
-或直接执行：
-
-```powershell
-.\mvnw.cmd -B -Dmaven.repo.local=D:\CodeX\Projects\MoBoxGames\.m2repo clean verify
-```
-
-产物：
+### 登录
 
 ```text
-target/MoBoxGame-Auth-0.1.0-SNAPSHOT.jar
+/login <密码>
+/l <密码>
 ```
 
-CI 会检查 JAR 中不存在 `org/moboxmc/MoBoxGame/Lib/**` 与原始 `org/yaml/snakeyaml/**`，并确认 `plugin.yml`、`moboxgame/auth/*` 资源与共享 Lib 依赖声明完整。
+登录成功后进入大厅路由流程。
 
-## 运行前准备
+### 未登录限制
 
-1. 在 MySQL 中创建数据库，账号只需要目标库的建表与读写权限。
-2. 将 `MoBoxGame-Lib-Bungee-0.1.0-SNAPSHOT.jar` 放入 BungeeCord `plugins/`。
-3. 将 `MoBoxGame-Auth-0.1.0-SNAPSHOT.jar` 放入同一 `plugins/`，Auth 依赖共享 `MoBoxGame-Lib`。
-4. 启动一次后编辑 `plugins/MoBoxGame-Auth/config.yml`、`mysql.yml`、`messages.yml`。
-5. 将 `routing.login-servers` 和 `routing.lobby-servers` 改成 Bungee `config.yml` 中真实服务器名，并按部署方式设置 `routing.lobby-route-mode`。
-6. 在 `plugins/MoBoxGame-Lib/config.yml` 中配置共享协议通道、协议版本和 debug；重启代理并完成注册登录测试。
+- 未登录玩家只能进入 `routing.login-servers` 中的服务器。
+- 普通聊天和非认证命令会被拦截。
+- 默认 300 秒未完成认证会被踢出。
+- 连续输错密码会触发账号锁定；默认 5 次失败后锁定 300 秒。
+- 登录和注册命令都有冷却时间。
+- 玩家重新连接或代理重启后需要重新登录。
 
 ## 管理员命令
 
+管理员根命令：
+
+```text
+/auth <子命令>
+/mbauth <子命令>
+```
+
 | 命令 | 说明 |
 |---|---|
-| `/auth reset <玩家名> <新密码>` | 重置密码并清除失败次数/锁定 |
-| `/auth unbind <玩家名>` | 解除 UUID 绑定 |
-| `/auth info <玩家名>` | 查看绑定、失败次数、锁定与最后登录时间 |
-| `/auth reload` | 重载 Auth 配置、消息和 MySQL 配置 |
+| `/auth reload` | 重新加载 Auth 配置、消息和 MySQL 配置 |
+| `/auth reset <玩家名> <新密码>` | 重置密码，并清除失败次数与锁定 |
+| `/auth unbind <玩家名>` | 解除账号 UUID 绑定，并清除失败次数与锁定 |
+| `/auth info <玩家名>` | 查看账号绑定、失败次数、锁定和最后登录时间 |
 
-权限：
+## 权限节点
 
 ```text
 moboxgame.auth.admin
@@ -84,19 +77,132 @@ moboxgame.auth.admin.unbind
 moboxgame.auth.admin.info
 ```
 
-## 文档
+- 使用任意 `/auth` 子命令都需要 `moboxgame.auth.admin`。
+- 每个子命令还需要对应子权限。
+- `/register`、`/reg`、`/login`、`/l` 不需要额外权限节点。
 
-- 总体规划：`../Plan/总体开发规划.md`
-- 本插件开发文档：`../Plan/MoBoxGame-Auth-开发文档.md`
+## MySQL 配置
 
-## 安全约定
+配置文件：
 
-- 密码、密码哈希、数据库密码和消息令牌不得写入日志。
-- 生产环境不要提交真实 `mysql.yml`。
-- 首次部署后务必修改默认数据库密码占位符。
+```text
+plugins/MoBoxGame-Auth/mysql.yml
+```
 
-## GitHub Actions 自动构建
+主要配置项：
 
-- push / pull request：自动执行 Maven 构建和测试。
-- 推送 * 标签：自动构建并创建 GitHub Release，附加 JAR 和 SHA256SUMS.txt。
+| 配置项 | 说明 |
+|---|---|
+| `database.host` | MySQL 地址 |
+| `database.port` | MySQL 端口 |
+| `database.name` | 已存在的数据库名，只允许字母、数字和下划线 |
+| `database.username` | 数据库账号 |
+| `database.password` | 数据库密码 |
+| `database.table-prefix` | 账号表前缀，默认 `mg_` |
+| `database.connect-timeout-millis` | 连接超时 |
+| `database.socket-timeout-millis` | 读写超时 |
+| `database.use-ssl` | 是否启用 MySQL SSL |
+| `database.server-timezone` | MySQL 时区 |
+| `database.allow-public-key-retrieval` | MySQL 8 公钥检索开关 |
 
+默认账号表：
+
+```text
+mg_auth_account
+```
+
+插件会自动创建账号表，但不会自动创建数据库。账号表保存用户名、UUID 绑定、密码哈希、失败次数、锁定时间和最后登录信息。
+
+不要把真实数据库密码提交到 Git、截图或日志中。
+
+## 登录后进入大厅
+
+大厅路由由 `routing.lobby-route-mode` 控制：
+
+| 模式 | 使用方式 |
+|---|---|
+| `AUTO` | 检测到 Proxy 时由 Proxy 路由；没有 Proxy 时使用 Auth 本地兼容路由 |
+| `PROXY` | 只由 Proxy 路由；未安装 Proxy 时会提示大厅路由失败 |
+| `LOCAL_FALLBACK` | 仅用于没有 Proxy 的环境；检测到 Proxy 时仍交给 Proxy |
+
+推荐配置：
+
+- 同时安装 `MoBoxGame-Proxy`：使用 `AUTO` 或 `PROXY`。
+- 不安装 Proxy：使用 `LOCAL_FALLBACK`，并配置 `routing.lobby-servers`。
+
+相关配置：
+
+```text
+routing.login-group
+routing.login-servers
+routing.lobby-group
+routing.lobby-servers
+routing.lobby-route-mode
+routing.lobby-selection
+```
+
+`LOCAL_FALLBACK` 下的大厅选择策略：
+
+- `LEAST_PLAYERS`：选择在线人数最少且可访问的大厅。
+- `FIRST_AVAILABLE`：按配置顺序选择第一个可用大厅。
+
+修改普通配置后可以执行 `/auth reload`。服务器组、Proxy 或协议相关配置建议重启代理。
+
+## 兼容性
+
+- 适用于 BungeeCord 离线模式。
+- 需要共享 `MoBoxGame-Lib` Bungee 插件。
+- 与 `MoBoxGame-Proxy` 配合时，登录成功由 Proxy 统一进入大厅。
+- 玩家认证状态只保存在代理内存中，代理重启后需要重新登录。
+- 不依赖 Redis。
+- 客户端和后端服务器版本由 BungeeCord、Proxy 与各后端实例决定。
+
+## 常见问题
+
+### 提示账号数据库不可用
+
+检查 `plugins/MoBoxGame-Auth/mysql.yml` 的地址、端口、数据库名、账号和密码，确认数据库已经创建且网络可达。修改后执行 `/auth reload`。
+
+### 注册成功后没有进入大厅
+
+检查：
+
+- `MoBoxGame-Lib` 是否已安装并正常启用。
+- 使用 Proxy 时，`MoBoxGame-Proxy` 是否正常启用。
+- `routing.login-servers` 是否与 BungeeCord 登录服务器名一致；使用本地兼容路由时同时检查 `routing.lobby-servers`。
+- `routing.lobby-route-mode` 是否符合当前部署方式。
+- 目标大厅服务器是否在线。
+
+### 一直提示先登录
+
+确认玩家使用的是 `/login <密码>` 或 `/l <密码>`，并检查账号是否已经注册。认证状态在代理重启或玩家重新连接后会重置。
+
+### 忘记密码或被锁定
+
+管理员可以执行：
+
+```text
+/auth reset <玩家名> <新密码>
+```
+
+该命令会同时清除失败次数和锁定。
+
+### 更换了 UUID 或账号提示绑定异常
+
+管理员可以执行：
+
+```text
+/auth unbind <玩家名>
+```
+
+解绑后，玩家下次成功登录会重新绑定当前 UUID。
+
+### 修改消息或配置后没有生效
+
+执行：
+
+```text
+/auth reload
+```
+
+服务器组、Proxy、协议等结构性变更建议重启 BungeeCord。
