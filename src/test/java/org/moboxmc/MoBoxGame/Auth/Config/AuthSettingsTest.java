@@ -25,6 +25,8 @@ public class AuthSettingsTest {
         assertEquals(310000,settings.getPbkdf2Iterations());
         assertEquals(5,settings.getMaxFailedAttempts());
         assertEquals(300L,settings.getLockSeconds());
+        assertEquals(3L,settings.getReminderSeconds());
+        assertEquals("moboxgame:authstate",settings.getAuthStateChannel());
         assertTrue(settings.getLoginServers().contains("Login-01"));
         assertTrue(settings.getLobbyServers().contains("Lobby-01"));
         assertEquals(AuthSettings.LobbySelection.LEAST_PLAYERS,settings.getLobbySelection());

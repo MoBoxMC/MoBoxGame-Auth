@@ -13,10 +13,12 @@ general:
   unknown-command: "&c未知命令，输入 /login 或 /register 查看帮助"
 
 login:
-  prompt-line-1: "&e欢迎来到 MoBoxGame，请先完成账号认证"
-  prompt-line-2: "&f已注册玩家：&a/login <密码> &7或 &a/l <密码>"
-  prompt-line-3: "&f新玩家：&a/register <密码> <重复密码> &7或 &a/reg <密码> <重复密码>"
-  remind: "&e请先登录或注册后再进入大厅和游戏服务器"
+  prompt-registered: "&e请使用 &a/l <密码> &e登录"
+  prompt-unregistered: "&e请使用 &a/reg <密码> <重复密码> &e注册"
+  prompt-unavailable: "&e请使用 &a/l <密码> &e登录或 &a/reg <密码> <重复密码> &e注册"
+  remind-registered: "&e请使用 &a/l <密码> &e登录后再进入大厅和游戏服务器"
+  remind-unregistered: "&e请使用 &a/reg <密码> <重复密码> &e注册后再进入大厅和游戏服务器"
+  remind-unavailable: "&e请先登录或注册后再进入大厅和游戏服务器；如持续失败请联系管理员"
   usage: "&c用法：/login <密码>"
   already-authenticated: "&a你已经登录，无需重复认证"
   success: "&a登录成功，正在为你连接大厅服务器"
@@ -32,7 +34,6 @@ login:
   binding-mismatch: "&c账号绑定信息异常，请联系管理员处理"
 
 register:
-  prompt-line: "&e还没有账号？使用 &a/register <密码> <重复密码> &e完成注册"
   usage: "&c用法：/register <密码> <重复密码>"
   already-registered: "&c该用户名已经注册，请直接使用 /login <密码>"
   success: "&a注册成功，正在为你连接大厅服务器"

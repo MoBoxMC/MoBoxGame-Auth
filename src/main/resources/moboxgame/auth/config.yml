@@ -62,8 +62,9 @@ sessions:
   #超时后会被踢出，登录成功后不再计时
   timeout-seconds: 300
 
-  #未登录时循环发送登录提示的间隔，单位秒
-  reminder-seconds: 15
+  #未登录时按注册状态循环发送提示的间隔，单位秒
+  #默认 3 秒，允许最小 1 秒；ticker 只读会话缓存，不会周期性查询数据库
+  reminder-seconds: 3
 
   #是否在超时后踢出玩家
   #关闭后仍会继续提醒，但不会主动断开连接
@@ -99,6 +100,13 @@ routing:
   #LEAST_PLAYERS - 选择当前在线人数最少的服务器
   #FIRST_AVAILABLE - 按列表顺序选择第一个可用服务器
   lobby-selection: "LEAST_PLAYERS"
+
+#登录服伴随插件集成
+integration:
+  #认证成功后发送给登录服 Spigot 伴随插件的插件消息通道
+  #payload 固定为 UTF-8 文本：v1|AUTH_SUCCESS|<uuid>
+  #该消息在认证成功后、Proxy/Auth 大厅路由前发送
+  auth-state-channel: "moboxgame:authstate"
 
 #跨服消息与调试日志
 #协议版本、消息通道和 debug 开关统一由共享插件 plugins/MoBoxGame-Lib/config.yml 管理

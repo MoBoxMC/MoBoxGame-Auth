@@ -52,6 +52,30 @@ public final class AuthSessionManager {
         return true;
     }
 
+    public boolean beginRegistrationCheck(UUID playerId) {
+        AuthSession session = get(playerId);
+        return session != null && session.beginRegistrationCheck();
+    }
+
+    public boolean finishRegistrationCheck(UUID playerId, AuthSession.RegistrationState state) {
+        AuthSession session = get(playerId);
+        return session != null && session.finishRegistrationCheck(state);
+    }
+
+    public void setRegistrationState(UUID playerId, AuthSession.RegistrationState state) {
+        AuthSession session = get(playerId);
+        if (session != null) {
+            session.setRegistrationState(state);
+        }
+    }
+
+    public void resetAuthentication(UUID playerId, long now) {
+        AuthSession session = getOrStart(playerId,now);
+        if (session != null) {
+            session.resetAuthentication(now);
+        }
+    }
+
     public void remove(UUID playerId) {
         if (playerId != null) {
             sessions.remove(playerId);

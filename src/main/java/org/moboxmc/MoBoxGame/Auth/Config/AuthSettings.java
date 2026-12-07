@@ -29,6 +29,7 @@ public final class AuthSettings {
 
     private final int configVersion;
     private final String serverId;
+    private final String authStateChannel;
     private final UsernamePolicy usernamePolicy;
     private final PasswordPolicy passwordPolicy;
     private final int pbkdf2Iterations;
@@ -51,6 +52,7 @@ public final class AuthSettings {
     private AuthSettings(Builder builder) {
         this.configVersion = builder.configVersion;
         this.serverId = builder.serverId;
+        this.authStateChannel = builder.authStateChannel;
         this.usernamePolicy = builder.usernamePolicy;
         this.passwordPolicy = builder.passwordPolicy;
         this.pbkdf2Iterations = builder.pbkdf2Iterations;
@@ -91,8 +93,14 @@ public final class AuthSettings {
         long loginCooldown = requireRange(config.getLong("security.login.cooldown-millis", 1000L), 0L, 60000L, "登录冷却");
         long registerCooldown = requireRange(config.getLong("security.register.cooldown-millis", 3000L), 0L, 600000L, "注册冷却");
         long timeoutSeconds = requireRange(config.getLong("sessions.timeout-seconds", 300L), 30L, 86400L, "登录超时");
-        long reminderSeconds = requireRange(config.getLong("sessions.reminder-seconds", 15L), 5L, 3600L, "提醒间隔");
+        long reminderSeconds = requireRange(config.getLong("sessions.reminder-seconds", 3L), 1L, 3600L, "提醒间隔");
         String serverId = requireText(config.getString("identity.server-id", "auth-proxy"), "identity.server-id");
+        String authStateChannel = requireText(
+                config.getString("integration.auth-state-channel", "moboxgame:authstate"),
+                "integration.auth-state-channel");
+        if (!authStateChannel.contains(":")) {
+            throw new ConfigException("integration.auth-state-channel 必须使用 namespace:channel 格式");
+        }
         String loginGroup = requireText(config.getString("routing.login-group", "Login"), "routing.login-group");
         String lobbyGroup = requireText(config.getString("routing.lobby-group", "Lobby"), "routing.lobby-group");
         LobbyRouteMode routeMode = parseRouteMode(config.getString("routing.lobby-route-mode", "AUTO"));
@@ -108,6 +116,7 @@ public final class AuthSettings {
         Builder builder = new Builder();
         builder.configVersion = configVersion;
         builder.serverId = serverId;
+        builder.authStateChannel = authStateChannel;
         builder.usernamePolicy = new UsernamePolicy(usernameMin, usernameMax);
         builder.passwordPolicy = new PasswordPolicy(
                 passwordMin,
@@ -201,6 +210,10 @@ public final class AuthSettings {
         return serverId;
     }
 
+    public String getAuthStateChannel() {
+        return authStateChannel;
+    }
+
     public UsernamePolicy getUsernamePolicy() {
         return usernamePolicy;
     }
@@ -276,6 +289,7 @@ public final class AuthSettings {
     private static final class Builder {
         private int configVersion;
         private String serverId;
+        private String authStateChannel;
         private UsernamePolicy usernamePolicy;
         private PasswordPolicy passwordPolicy;
         private int pbkdf2Iterations;

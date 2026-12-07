@@ -8,6 +8,7 @@ import org.moboxmc.MoBoxGame.Auth.Config.PasswordPolicy;
 import org.moboxmc.MoBoxGame.Auth.MoBoxGameAuth;
 import org.moboxmc.MoBoxGame.Auth.Service.AuthService;
 import org.moboxmc.MoBoxGame.Auth.Session.AttemptLimiter;
+import org.moboxmc.MoBoxGame.Auth.Session.AuthSession;
 import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
 
 import java.util.UUID;
@@ -89,9 +90,11 @@ public final class RegisterCommand extends Command {
                             }
                             switch (result.getStatus()) {
                                 case REGISTERED:
+                                    plugin.markRegistrationState(player,AuthSession.RegistrationState.REGISTERED);
                                     plugin.completeAuthentication(player,"register.success");
                                     break;
                                 case DUPLICATE:
+                                    plugin.markRegistrationState(player,AuthSession.RegistrationState.REGISTERED);
                                     plugin.sendMessage(player,"register.already-registered");
                                     plugin.notifyProxyFailure(player,"ALREADY_REGISTERED",0L);
                                     break;

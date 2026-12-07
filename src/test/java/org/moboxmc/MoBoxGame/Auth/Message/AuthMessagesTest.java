@@ -29,6 +29,21 @@ public class AuthMessagesTest {
         assertFalse(playerMessage.contains("{remaining}"));
         assertTrue(consoleMessage.contains("Player_01"));
         assertFalse(consoleMessage.contains("{player}"));
+        assertTrue(messages.contains("login.prompt-registered"));
+        assertTrue(messages.contains("login.prompt-unregistered"));
+        assertTrue(messages.contains("login.prompt-unavailable"));
+        assertTrue(messages.contains("login.remind-registered"));
+        assertTrue(messages.contains("login.remind-unregistered"));
+        assertTrue(messages.contains("login.remind-unavailable"));
+        assertFalse(messages.contains("login.prompt-line-1"));
+        assertFalse(messages.contains("login.prompt-line-2"));
+        assertFalse(messages.contains("login.prompt-line-3"));
+        String registered = messages.get("login.prompt-registered");
+        String unregistered = messages.get("login.prompt-unregistered");
+        assertTrue(registered.contains("/l <密码>"));
+        assertFalse(registered.contains("/reg"));
+        assertTrue(unregistered.contains("/reg <密码> <重复密码>"));
+        assertFalse(unregistered.contains("/l <密码>"));
     }
 
     @Test

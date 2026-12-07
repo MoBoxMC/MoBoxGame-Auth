@@ -7,6 +7,7 @@ import org.moboxmc.MoBoxGame.Auth.Config.AuthSettings;
 import org.moboxmc.MoBoxGame.Auth.MoBoxGameAuth;
 import org.moboxmc.MoBoxGame.Auth.Service.AuthService;
 import org.moboxmc.MoBoxGame.Auth.Session.AttemptLimiter;
+import org.moboxmc.MoBoxGame.Auth.Session.AuthSession;
 import org.moboxmc.MoBoxGame.Auth.Util.Placeholders;
 
 import java.util.UUID;
@@ -105,18 +106,22 @@ public final class LoginCommand extends Command {
                 plugin.completeAuthentication(player,"login.success");
                 return;
             case NOT_REGISTERED:
+                plugin.markRegistrationState(player,AuthSession.RegistrationState.UNREGISTERED);
                 plugin.sendMessage(player,"login.not-registered");
                 plugin.notifyProxyFailure(player,"NOT_REGISTERED",0L);
                 return;
             case WRONG_PASSWORD:
+                plugin.markRegistrationState(player,AuthSession.RegistrationState.REGISTERED);
                 plugin.sendMessage(player,"login.wrong-password",Placeholders.of("remaining",result.getRemainingAttempts()));
                 plugin.notifyProxyFailure(player,"WRONG_PASSWORD",0L);
                 return;
             case LOCKED:
+                plugin.markRegistrationState(player,AuthSession.RegistrationState.REGISTERED);
                 plugin.sendMessage(player,"login.locked",Placeholders.of("duration",plugin.formatCooldown(result.getRetryAfterMillis())));
                 plugin.notifyProxyFailure(player,"LOCKED",result.getRetryAfterMillis());
                 return;
             case BINDING_MISMATCH:
+                plugin.markRegistrationState(player,AuthSession.RegistrationState.REGISTERED);
                 plugin.sendMessage(player,"login.binding-mismatch");
                 plugin.notifyProxyFailure(player,"BINDING_MISMATCH",0L);
                 return;

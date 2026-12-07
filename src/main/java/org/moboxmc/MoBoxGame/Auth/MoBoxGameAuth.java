@@ -5,6 +5,7 @@ import net.md_5.bungee.api.CommandSender;
 import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
+import net.md_5.bungee.api.connection.Server;
 import net.md_5.bungee.api.event.PluginMessageEvent;
 import net.md_5.bungee.api.plugin.Plugin;
 import org.moboxmc.MoBoxGame.Auth.Command.AuthAdminCommand;
@@ -14,6 +15,7 @@ import org.moboxmc.MoBoxGame.Auth.Config.AuthConfigService;
 import org.moboxmc.MoBoxGame.Auth.Config.AuthSettings;
 import org.moboxmc.MoBoxGame.Auth.Config.MySqlSettings;
 import org.moboxmc.MoBoxGame.Auth.Database.MySqlAccountRepository;
+import org.moboxmc.MoBoxGame.Auth.Integration.AuthStateProtocol;
 import org.moboxmc.MoBoxGame.Auth.Listener.AuthListener;
 import org.moboxmc.MoBoxGame.Auth.Routing.LobbyRoutePolicy;
 import org.moboxmc.MoBoxGame.Auth.Routing.ServerRouter;
@@ -188,19 +190,71 @@ public final class MoBoxGameAuth extends Plugin {
                 expireSession(player,session);
                 continue;
             }
+            //这里只读取会话中的注册状态缓存，不在 ticker 中访问数据库。
             long reminderMillis = current.getReminderSeconds() * 1000L;
             if (session.getLastReminderAt() <= 0L
                     || now - session.getLastReminderAt() >= reminderMillis) {
-                sendMessage(player,"login.remind");
-                session.markReminder(now);
+                if (sendAuthenticationReminder(player)) {
+                    session.markReminder(now);
+                }
             }
         }
     }
 
     public void onPlayerJoin(ProxiedPlayer player) {
-        sessions.start(player.getUniqueId(),System.currentTimeMillis());
-        sendLoginPrompt(player);
+        long now = System.currentTimeMillis();
+        AuthSession session = sessions.start(player.getUniqueId(),now);
         ensureLoginServer(player);
+        requestRegistrationState(player,session);
+    }
+
+    private void requestRegistrationState(final ProxiedPlayer player, final AuthSession session) {
+        if (session == null || !session.beginRegistrationCheck()) {
+            return;
+        }
+        final AuthService service = isDatabaseReady() ? authService : null;
+        if (service == null) {
+            finishRegistrationState(player,session,AuthSession.RegistrationState.UNAVAILABLE);
+            return;
+        }
+        final String username = player.getName();
+        platform.getScheduler().runAsync(new Runnable() {
+            @Override
+            public void run() {
+                final AuthSession.RegistrationState state;
+                try {
+                    state = service.findAccount(username) == null
+                            ? AuthSession.RegistrationState.UNREGISTERED
+                            : AuthSession.RegistrationState.REGISTERED;
+                } catch (Exception e) {
+                    platformLoggerWarn("玩家 " + username + " 注册状态预查询失败");
+                    platform.getScheduler().runSync(new Runnable() {
+                        @Override
+                        public void run() {
+                            finishRegistrationState(player,session,AuthSession.RegistrationState.UNAVAILABLE);
+                        }
+                    });
+                    return;
+                }
+                platform.getScheduler().runSync(new Runnable() {
+                    @Override
+                    public void run() {
+                        finishRegistrationState(player,session,state);
+                    }
+                });
+            }
+        });
+    }
+
+    private void finishRegistrationState(final ProxiedPlayer player, AuthSession session,
+                                         AuthSession.RegistrationState state) {
+        if (!active || player == null || !player.isConnected() || session.isExpired()) {
+            return;
+        }
+        if (session.finishRegistrationCheck(state)) {
+            sendRegistrationPrompt(player,state);
+            session.markReminder(System.currentTimeMillis());
+        }
     }
 
     private void expireSession(ProxiedPlayer player, AuthSession session) {
@@ -259,11 +313,13 @@ public final class MoBoxGameAuth extends Plugin {
                 return failLobbyRoute(player,null,"no-fallback-server");
             }
         }
+        sessions.setRegistrationState(player.getUniqueId(),AuthSession.RegistrationState.REGISTERED);
         sessions.markAuthenticated(player.getUniqueId(),System.currentTimeMillis());
         attemptLimiter.resetCooldown(player.getUniqueId());
+        sendAuthStateSuccess(player);
         if (owner == LobbyRoutePolicy.Owner.PROXY) {
             if (!notifyProxySuccess(player,null,owner)) {
-                sessions.start(player.getUniqueId(),System.currentTimeMillis());
+                sessions.resetAuthentication(player.getUniqueId(),System.currentTimeMillis());
                 return failLobbyRoute(player,null,"proxy-message-failed");
             }
             sendMessage(player,successMessageKey);
@@ -290,7 +346,7 @@ public final class MoBoxGameAuth extends Plugin {
                 }
                 String reason = error == null ? "connect-failed" : error.getClass().getSimpleName();
                 if (player.isConnected()) {
-                    sessions.start(player.getUniqueId(),System.currentTimeMillis());
+                    sessions.resetAuthentication(player.getUniqueId(),System.currentTimeMillis());
                     attemptLimiter.resetCooldown(player.getUniqueId());
                 }
                 log("console.route-failed",Placeholders.of(
@@ -393,13 +449,54 @@ public final class MoBoxGameAuth extends Plugin {
         }
     }
 
-    public void sendLoginPrompt(ProxiedPlayer player) {
+    private void sendRegistrationPrompt(ProxiedPlayer player, AuthSession.RegistrationState state) {
+        if (state == AuthSession.RegistrationState.REGISTERED) {
+            sendMessage(player,"login.prompt-registered");
+        } else if (state == AuthSession.RegistrationState.UNREGISTERED) {
+            sendMessage(player,"login.prompt-unregistered");
+        } else {
+            sendMessage(player,"login.prompt-unavailable");
+        }
+    }
+
+    public boolean sendAuthenticationReminder(ProxiedPlayer player) {
         if (player == null || !player.isConnected() || isSessionExpired(player)) {
+            return false;
+        }
+        AuthSession session = sessions.get(player.getUniqueId());
+        if (session == null || session.isAuthenticated()) {
+            return false;
+        }
+        AuthSession.RegistrationState state = session.getRegistrationState();
+        if (state == AuthSession.RegistrationState.REGISTERED) {
+            sendMessage(player,"login.remind-registered");
+        } else if (state == AuthSession.RegistrationState.UNREGISTERED) {
+            sendMessage(player,"login.remind-unregistered");
+        } else if (state == AuthSession.RegistrationState.UNAVAILABLE) {
+            sendMessage(player,"login.remind-unavailable");
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    public void markRegistrationState(ProxiedPlayer player, AuthSession.RegistrationState state) {
+        if (player != null) {
+            sessions.setRegistrationState(player.getUniqueId(),state);
+        }
+    }
+
+    private void sendAuthStateSuccess(ProxiedPlayer player) {
+        Server server = player == null ? null : player.getServer();
+        if (server == null) {
+            platform.getLogger().debug("认证成功时玩家尚无后端服务器：" + (player == null ? "-" : player.getName()));
             return;
         }
-        sendMessage(player,"login.prompt-line-1");
-        sendMessage(player,"login.prompt-line-2");
-        sendMessage(player,"login.prompt-line-3");
+        try {
+            server.sendData(settings.getAuthStateChannel(),AuthStateProtocol.encodeAuthSuccessBytes(player.getUniqueId()));
+        } catch (RuntimeException e) {
+            platform.getLogger().warn("认证状态通知发送失败：" + player.getName() + " / " + e.getMessage());
+        }
     }
 
     public void sendRestrictionNotice(ProxiedPlayer player) {

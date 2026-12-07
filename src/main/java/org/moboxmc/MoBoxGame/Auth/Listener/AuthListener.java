@@ -81,7 +81,10 @@ public final class AuthListener implements Listener {
             return;
         }
         event.setCancelled(true);
-        plugin.sendMessage(player,"login.remind");
+        if (!plugin.sendAuthenticationReminder(player)
+                && !plugin.getSessions().isAuthenticated(player.getUniqueId())) {
+            plugin.sendMessage(player,"login.remind-unavailable");
+        }
     }
 
     @EventHandler
