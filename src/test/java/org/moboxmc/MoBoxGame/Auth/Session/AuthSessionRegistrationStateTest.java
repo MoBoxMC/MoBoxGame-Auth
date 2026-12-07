@@ -28,7 +28,10 @@ public class AuthSessionRegistrationStateTest {
         session.setRegistrationState(AuthSession.RegistrationState.REGISTERED);
         assertFalse(session.finishRegistrationCheck(AuthSession.RegistrationState.UNREGISTERED));
         session.markAuthenticated(2000L);
+        session.markLobbyRetry(2500L);
+        assertEquals(2500L,session.getLastLobbyRetryAt());
         session.resetAuthentication(3000L);
+        assertEquals(0L,session.getLastLobbyRetryAt());
         assertEquals(3000L,session.getJoinedAt());
         assertFalse(session.isAuthenticated());
         assertEquals(AuthSession.RegistrationState.REGISTERED,session.getRegistrationState());

@@ -24,7 +24,7 @@ commands:
       - mbauth
     description: MoBoxGame-Auth 管理员命令
     permission: moboxgame.auth.admin
-    usage: /auth <reload|reset|unbind|info>
+    usage: /auth <reload|reset|unbind|info|protection>
 
 permissions:
   moboxgame.auth.admin:
@@ -42,3 +42,6 @@ permissions:
   moboxgame.auth.admin.info:
     default: op
     description: 查看玩家账号信息
+  moboxgame.auth.admin.protection:
+    default: op
+    description: 管理大量未注册用户涌入保护

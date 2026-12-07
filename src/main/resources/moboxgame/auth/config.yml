@@ -56,6 +56,23 @@ security:
   register:
     cooldown-millis: 3000
 
+  #大量未注册用户涌入保护
+  #统计窗口内唯一未注册玩家数；达到阈值后暂停自动进入大厅，玩家可主动使用 /lobby
+  mass-unregistered-protection:
+    #是否启用自动检测
+    enabled: true
+
+    #窗口内达到多少人触发保护
+    #默认 20，适合避免正常少量新玩家误判
+    trigger-count: 20
+
+    #统计窗口，单位秒
+    window-seconds: 60
+
+    #最短保护时长，单位秒
+    #保护至少持续该时长；窗口内未注册人数低于阈值且冷却结束后自动恢复自动路由
+    cooldown-seconds: 300
+
 #登录会话仅保存在 Bungee 内存中，Bungee 重启后自动失效
 sessions:
   #未登录玩家最长停留时间，单位秒
@@ -100,6 +117,10 @@ routing:
   #LEAST_PLAYERS - 选择当前在线人数最少的服务器
   #FIRST_AVAILABLE - 按列表顺序选择第一个可用服务器
   lobby-selection: "LEAST_PLAYERS"
+
+  #已认证玩家因 Proxy fallback 停留在登录服时，尝试重新进入大厅的间隔
+  #单位秒，默认 10；只在玩家已认证且当前位于登录服时执行
+  lobby-retry-seconds: 10
 
 #登录服伴随插件集成
 integration:

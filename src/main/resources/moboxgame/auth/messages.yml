@@ -29,7 +29,9 @@ login:
   busy: "&e上一次认证请求仍在处理中，请稍候"
   timeout-kick: "&c登录超时，请重新连接服务器并完成认证"
   server-restricted: "&c登录前只能停留在登录服务器组，请先完成认证"
-  route-failed: "&c登录成功，但大厅服务器暂时不可用，请联系管理员"
+  route-failed: "&c登录成功，但大厅服务器暂时不可用，系统会继续安全重试"
+  lobby-waiting: "&e大厅服务器暂时不可用，认证状态已保留；系统会每 {seconds} 秒自动重试"
+  protection-lobby-required: "&e认证成功。当前新玩家较多，自动进入大厅已暂停，请主动输入 &a/lobby &e进入大厅"
   no-login-server: "&c登录服务器组没有可用服务器，请联系管理员"
   binding-mismatch: "&c账号绑定信息异常，请联系管理员处理"
 
@@ -46,7 +48,7 @@ register:
   password-confirm-mismatch: "&c两次输入的密码不一致"
 
 admin:
-  usage: "&c用法：/auth <reload|reset|unbind|info>"
+  usage: "&c用法：/auth <reload|reset|unbind|info|protection>"
   reload-success: "&a配置与消息已重新加载"
   reload-failed: "&c配置重载失败，请查看控制台日志"
   reset-usage: "&c用法：/auth reset <玩家名> <新密码>"
@@ -65,6 +67,16 @@ admin:
   info-not-locked: "&7锁定状态：&a正常"
   info-last-login: "&7最后登录：&f{time}"
   info-never-login: "&7最后登录：&c从未登录"
+  protection-usage: "&c用法：/auth protection <status|on|off>"
+  protection-status: "&b未注册涌入保护：&e{state}&7；窗口内未注册：&f{count}&7；剩余保护：&f{duration}"
+  protection-on: "&a已手动开启未注册涌入保护；自动进入大厅将暂停，玩家需主动使用 /lobby"
+  protection-off: "&a已关闭未注册涌入保护并清空统计；自动大厅路由已恢复"
+  protection-state-auto: "自动保护"
+  protection-state-manual: "手动开启"
+  protection-state-off: "关闭"
+  protection-duration-none: "0秒"
+  protection-duration-waiting: "等待人数下降"
+  protection-duration-manual: "手动保持"
 
 #以下 console.* 仅允许写入控制台日志，不通过玩家聊天输出
 console:
@@ -75,6 +87,7 @@ console:
   reloaded: "MoBoxGame-Auth 配置已重新加载"
   stopped: "MoBoxGame-Auth 已停止"
   session-timeout: "玩家 {player} 登录超时，已终止认证会话"
+  protection-triggered: "未注册涌入保护已触发：窗口内 {count} 人，阈值 {threshold} 人"
   auth-success: "玩家 {player} 已通过认证，大厅路由权威：{route}"
   auth-failure: "玩家 {player} 认证失败：{reason}"
   route-failed: "大厅路由失败：玩家={player}，当前={current}，目标={target}，原因={reason}"

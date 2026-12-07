@@ -15,6 +15,7 @@ public final class AuthSession {
     private volatile long joinedAt;
     private volatile long authenticatedAt;
     private volatile long lastReminderAt;
+    private volatile long lastLobbyRetryAt;
     private volatile boolean expired;
     private volatile RegistrationState registrationState;
 
@@ -46,6 +47,14 @@ public final class AuthSession {
 
     public void markReminder(long now) {
         this.lastReminderAt = now;
+    }
+
+    public long getLastLobbyRetryAt() {
+        return lastLobbyRetryAt;
+    }
+
+    public void markLobbyRetry(long now) {
+        this.lastLobbyRetryAt = now;
     }
 
     public boolean isExpired() {
@@ -86,6 +95,7 @@ public final class AuthSession {
         this.joinedAt = now;
         this.authenticatedAt = 0L;
         this.lastReminderAt = 0L;
+        this.lastLobbyRetryAt = 0L;
         this.expired = false;
     }
 

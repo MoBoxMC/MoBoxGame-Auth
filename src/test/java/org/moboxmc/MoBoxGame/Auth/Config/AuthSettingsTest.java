@@ -26,6 +26,11 @@ public class AuthSettingsTest {
         assertEquals(5,settings.getMaxFailedAttempts());
         assertEquals(300L,settings.getLockSeconds());
         assertEquals(3L,settings.getReminderSeconds());
+        assertEquals(10L,settings.getLobbyRetrySeconds());
+        assertTrue(settings.isMassUnregisteredProtectionEnabled());
+        assertEquals(20,settings.getMassUnregisteredTriggerCount());
+        assertEquals(60L,settings.getMassUnregisteredWindowSeconds());
+        assertEquals(300L,settings.getMassUnregisteredCooldownSeconds());
         assertEquals("moboxgame:authstate",settings.getAuthStateChannel());
         assertTrue(settings.getLoginServers().contains("Login-01"));
         assertTrue(settings.getLobbyServers().contains("Lobby-01"));

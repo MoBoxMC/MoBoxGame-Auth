@@ -69,6 +69,13 @@ public final class AuthSessionManager {
         }
     }
 
+    public void markLobbyRetry(UUID playerId, long now) {
+        AuthSession session = get(playerId);
+        if (session != null) {
+            session.markLobbyRetry(now);
+        }
+    }
+
     public void resetAuthentication(UUID playerId, long now) {
         AuthSession session = getOrStart(playerId,now);
         if (session != null) {

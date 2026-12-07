@@ -19,6 +19,7 @@ import org.moboxmc.MoBoxGame.Auth.Integration.AuthStateProtocol;
 import org.moboxmc.MoBoxGame.Auth.Listener.AuthListener;
 import org.moboxmc.MoBoxGame.Auth.Routing.LobbyRoutePolicy;
 import org.moboxmc.MoBoxGame.Auth.Routing.ServerRouter;
+import org.moboxmc.MoBoxGame.Auth.Security.MassUnregisteredProtection;
 import org.moboxmc.MoBoxGame.Auth.Service.AuthService;
 import org.moboxmc.MoBoxGame.Auth.Session.AttemptLimiter;
 import org.moboxmc.MoBoxGame.Auth.Session.AuthSession;
@@ -45,6 +46,7 @@ import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * MoBoxGame-Auth 主插件。
@@ -63,6 +65,7 @@ public final class MoBoxGameAuth extends Plugin {
     private volatile AuthSettings settings;
     private volatile AuthService authService;
     private volatile ServerRouter router;
+    private volatile MassUnregisteredProtection protection;
     private volatile boolean databaseReady;
     private volatile boolean active;
     private LibTask tickTask;
@@ -81,6 +84,7 @@ public final class MoBoxGameAuth extends Plugin {
             configService = new AuthConfigService(dataFolder.toPath());
             messages = new YamlMessageService(configService.getMessages());
             settings = AuthSettings.load(configService.getConfig());
+            protection = createProtection(settings);
             lib = requireSharedLib();
             platform = lib.getPlatform();
             router = new ServerRouter(getProxy(),settings);
@@ -109,6 +113,9 @@ public final class MoBoxGameAuth extends Plugin {
         if (platform != null) {
             log("console.stopped");
         }
+        if (protection != null) {
+            protection.clearAll();
+        }
         sessions.clear();
         attemptLimiter.clear();
     }
@@ -125,6 +132,7 @@ public final class MoBoxGameAuth extends Plugin {
             this.settings = newSettings;
             this.authService = newAuthService;
             this.router = new ServerRouter(getProxy(),newSettings);
+            this.protection = createProtection(newSettings);
             this.databaseReady = true;
             log("console.database-ready",Placeholders.of("table",repository.getTableName()));
             log("console.reloaded");
@@ -179,9 +187,14 @@ public final class MoBoxGameAuth extends Plugin {
         }
         long now = System.currentTimeMillis();
         AuthSettings current = settings;
+        boolean massProtectionActive = isMassProtectionActive(now);
         for (ProxiedPlayer player : getProxy().getPlayers()) {
             AuthSession session = sessions.getOrStart(player.getUniqueId(),now);
-            if (session == null || session.isAuthenticated() || session.isExpired()) {
+            if (session == null || session.isExpired()) {
+                continue;
+            }
+            if (session.isAuthenticated()) {
+                retryLobbyIfNeeded(player,session,current,now,massProtectionActive);
                 continue;
             }
             long joinedAt = session.getJoinedAt();
@@ -199,6 +212,124 @@ public final class MoBoxGameAuth extends Plugin {
                 }
             }
         }
+    }
+
+    private void retryLobbyIfNeeded(ProxiedPlayer player, AuthSession session,
+                                    AuthSettings current, long now, boolean massProtectionActive) {
+        if (massProtectionActive) {
+            return;
+        }
+        ServerInfo server = player.getServer() == null ? null : player.getServer().getInfo();
+        if (server == null || !router.isLoginServer(server)) {
+            return;
+        }
+        long retryMillis = current.getLobbyRetrySeconds() * 1000L;
+        if (session.getLastLobbyRetryAt() > 0L
+                && now - session.getLastLobbyRetryAt() < retryMillis) {
+            return;
+        }
+        session.markLobbyRetry(now);
+        routeAuthenticatedToLobby(player);
+    }
+
+    public void onAuthenticatedLoginFallback(ProxiedPlayer player) {
+        if (player == null) {
+            return;
+        }
+        AuthSession session = sessions.get(player.getUniqueId());
+        if (session != null && session.isAuthenticated()) {
+            if (isMassProtectionActive()) {
+                sendMessage(player,"login.protection-lobby-required");
+            } else {
+                session.markLobbyRetry(System.currentTimeMillis());
+            }
+        }
+    }
+
+    private void routeAuthenticatedToLobby(final ProxiedPlayer player) {
+        LobbyRoutePolicy.Owner owner = LobbyRoutePolicy.resolve(
+                settings.getLobbyRouteMode(),
+                isProxyInstalled());
+        if (owner == LobbyRoutePolicy.Owner.PROXY) {
+            notifyProxySuccess(player,null,owner);
+            return;
+        }
+        if (owner == LobbyRoutePolicy.Owner.AUTH_FALLBACK) {
+            ServerInfo lobby = router.chooseLobbyServer(player);
+            if (lobby != null) {
+                routeToLobbyLocally(player,lobby,false);
+            }
+        }
+    }
+
+    public MassUnregisteredProtection.Status massProtectionStatus() {
+        MassUnregisteredProtection current = protection;
+        return current == null ? null : current.status(System.currentTimeMillis());
+    }
+
+    public boolean isMassProtectionActive() {
+        return isMassProtectionActive(System.currentTimeMillis());
+    }
+
+    private boolean isMassProtectionActive(long now) {
+        MassUnregisteredProtection current = protection;
+        return current != null && current.isActive(now);
+    }
+
+    public void recordMassUnregistered(ProxiedPlayer player) {
+        if (player == null || protection == null) {
+            return;
+        }
+        boolean justTriggered = protection.recordUnregistered(player.getUniqueId(),System.currentTimeMillis());
+        if (justTriggered) {
+            log("console.protection-triggered",Placeholders.of(
+                    "count",protection.status(System.currentTimeMillis()).getUnregisteredCount(),
+                    "threshold",settings.getMassUnregisteredTriggerCount()));
+            notifyProtectionActivated();
+        }
+    }
+
+    public void clearMassUnregistered(UUID playerId) {
+        MassUnregisteredProtection current = protection;
+        if (current != null) {
+            current.clear(playerId);
+        }
+    }
+
+    public void enableManualMassProtection() {
+        MassUnregisteredProtection current = protection;
+        if (current != null) {
+            current.manualOn(System.currentTimeMillis());
+            notifyProtectionActivated();
+        }
+    }
+
+    public void disableManualMassProtection() {
+        MassUnregisteredProtection current = protection;
+        if (current != null) {
+            current.manualOff();
+        }
+    }
+
+    private void notifyProtectionActivated() {
+        for (ProxiedPlayer player : getProxy().getPlayers()) {
+            AuthSession session = sessions.get(player.getUniqueId());
+            if (session == null || !session.isAuthenticated()) {
+                continue;
+            }
+            ServerInfo current = player.getServer() == null ? null : player.getServer().getInfo();
+            if (current != null && router.isLoginServer(current)) {
+                sendMessage(player,"login.protection-lobby-required");
+            }
+        }
+    }
+
+    private MassUnregisteredProtection createProtection(AuthSettings source) {
+        return new MassUnregisteredProtection(
+                source.isMassUnregisteredProtectionEnabled(),
+                source.getMassUnregisteredTriggerCount(),
+                source.getMassUnregisteredWindowSeconds(),
+                source.getMassUnregisteredCooldownSeconds());
     }
 
     public void onPlayerJoin(ProxiedPlayer player) {
@@ -252,6 +383,11 @@ public final class MoBoxGameAuth extends Plugin {
             return;
         }
         if (session.finishRegistrationCheck(state)) {
+            if (state == AuthSession.RegistrationState.UNREGISTERED) {
+                recordMassUnregistered(player);
+            } else if (state == AuthSession.RegistrationState.REGISTERED) {
+                clearMassUnregistered(player.getUniqueId());
+            }
             sendRegistrationPrompt(player,state);
             session.markReminder(System.currentTimeMillis());
         }
@@ -263,6 +399,7 @@ public final class MoBoxGameAuth extends Plugin {
         }
         session.markExpired();
         attemptLimiter.remove(player.getUniqueId());
+        clearMassUnregistered(player.getUniqueId());
         notifyProxyFailure(player,"SESSION_TIMEOUT",0L);
         log("console.session-timeout",Placeholders.of("player",player.getName()));
         player.disconnect(TextComponent.fromLegacyText(getMessages().get("login.timeout-kick")));
@@ -300,43 +437,58 @@ public final class MoBoxGameAuth extends Plugin {
         if (player == null || !player.isConnected() || isSessionExpired(player)) {
             return false;
         }
+        long now = System.currentTimeMillis();
+        sessions.setRegistrationState(player.getUniqueId(),AuthSession.RegistrationState.REGISTERED);
+        clearMassUnregistered(player.getUniqueId());
+        sessions.markAuthenticated(player.getUniqueId(),now);
+        attemptLimiter.resetCooldown(player.getUniqueId());
+        sendAuthStateSuccess(player);
+        if (isMassProtectionActive(now)) {
+            sendMessage(player,"login.protection-lobby-required");
+            log("console.auth-success",Placeholders.of(
+                    "player",player.getName(),
+                    "route","protection-wait"));
+            return true;
+        }
         LobbyRoutePolicy.Owner owner = LobbyRoutePolicy.resolve(
                 settings.getLobbyRouteMode(),
                 isProxyInstalled());
+        sessions.markLobbyRetry(player.getUniqueId(),now);
         if (owner == LobbyRoutePolicy.Owner.PROXY_MISSING) {
+            sendMessage(player,successMessageKey);
             return failLobbyRoute(player,null,"proxy-missing");
         }
-        ServerInfo fallbackLobby = null;
-        if (owner == LobbyRoutePolicy.Owner.AUTH_FALLBACK) {
-            fallbackLobby = router.chooseLobbyServer(player);
-            if (fallbackLobby == null) {
-                return failLobbyRoute(player,null,"no-fallback-server");
-            }
-        }
-        sessions.setRegistrationState(player.getUniqueId(),AuthSession.RegistrationState.REGISTERED);
-        sessions.markAuthenticated(player.getUniqueId(),System.currentTimeMillis());
-        attemptLimiter.resetCooldown(player.getUniqueId());
-        sendAuthStateSuccess(player);
         if (owner == LobbyRoutePolicy.Owner.PROXY) {
-            if (!notifyProxySuccess(player,null,owner)) {
-                sessions.resetAuthentication(player.getUniqueId(),System.currentTimeMillis());
-                return failLobbyRoute(player,null,"proxy-message-failed");
-            }
             sendMessage(player,successMessageKey);
+            if (!notifyProxySuccess(player,null,owner)) {
+                sendMessage(player,"login.route-failed");
+                log("console.route-failed",Placeholders.of(
+                        "player",player.getName(),
+                        "current",player.getServer() == null ? "-" : player.getServer().getInfo().getName(),
+                        "target","-",
+                        "reason","proxy-message-failed"));
+            }
             log("console.auth-success",Placeholders.of(
                     "player",player.getName(),
                     "route",LobbyRoutePolicy.displayName(owner)));
             return true;
         }
+        ServerInfo fallbackLobby = router.chooseLobbyServer(player);
         sendMessage(player,successMessageKey);
         log("console.auth-success",Placeholders.of(
                 "player",player.getName(),
                 "route",LobbyRoutePolicy.displayName(owner)));
-        routeToLobbyLocally(player,fallbackLobby);
+        if (fallbackLobby == null) {
+            sendMessage(player,"login.lobby-waiting",Placeholders.of(
+                    "seconds",settings.getLobbyRetrySeconds()));
+            return true;
+        }
+        routeToLobbyLocally(player,fallbackLobby,true);
         return true;
     }
 
-    private void routeToLobbyLocally(final ProxiedPlayer player, final ServerInfo lobby) {
+    private void routeToLobbyLocally(final ProxiedPlayer player, final ServerInfo lobby,
+                                     final boolean notifyFailure) {
         final String currentServer = player.getServer() == null ? "-" : player.getServer().getInfo().getName();
         player.connect(lobby,new Callback<Boolean>() {
             @Override
@@ -345,23 +497,24 @@ public final class MoBoxGameAuth extends Plugin {
                     return;
                 }
                 String reason = error == null ? "connect-failed" : error.getClass().getSimpleName();
-                if (player.isConnected()) {
-                    sessions.resetAuthentication(player.getUniqueId(),System.currentTimeMillis());
-                    attemptLimiter.resetCooldown(player.getUniqueId());
-                }
-                log("console.route-failed",Placeholders.of(
-                        "player",player.getName(),
-                        "current",currentServer,
-                        "target",lobby.getName(),
-                        "reason",reason));
-                platform.getScheduler().runSync(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (player.isConnected()) {
-                            sendMessage(player,"login.route-failed");
+                if (notifyFailure) {
+                    log("console.route-failed",Placeholders.of(
+                            "player",player.getName(),
+                            "current",currentServer,
+                            "target",lobby.getName(),
+                            "reason",reason));
+                    platform.getScheduler().runSync(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (player.isConnected()) {
+                                sendMessage(player,"login.route-failed");
+                            }
                         }
-                    }
-                });
+                    });
+                } else {
+                    platform.getLogger().debug("大厅静默重试失败：" + player.getName()
+                            + " / " + lobby.getName() + " / " + reason);
+                }
             }
         });
     }
@@ -481,8 +634,14 @@ public final class MoBoxGameAuth extends Plugin {
     }
 
     public void markRegistrationState(ProxiedPlayer player, AuthSession.RegistrationState state) {
-        if (player != null) {
-            sessions.setRegistrationState(player.getUniqueId(),state);
+        if (player == null || state == null) {
+            return;
+        }
+        sessions.setRegistrationState(player.getUniqueId(),state);
+        if (state == AuthSession.RegistrationState.REGISTERED) {
+            clearMassUnregistered(player.getUniqueId());
+        } else if (state == AuthSession.RegistrationState.UNREGISTERED) {
+            recordMassUnregistered(player);
         }
     }
 

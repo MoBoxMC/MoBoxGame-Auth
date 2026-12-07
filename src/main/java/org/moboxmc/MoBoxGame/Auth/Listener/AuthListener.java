@@ -53,10 +53,13 @@ public final class AuthListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onServerSwitch(ServerSwitchEvent event) {
         ProxiedPlayer player = event.getPlayer();
+        ServerInfo current = player.getServer() == null ? null : player.getServer().getInfo();
         if (plugin.getSessions().isAuthenticated(player.getUniqueId())) {
+            if (current != null && plugin.getRouter().isLoginServer(current)) {
+                plugin.onAuthenticatedLoginFallback(player);
+            }
             return;
         }
-        ServerInfo current = player.getServer() == null ? null : player.getServer().getInfo();
         if (current == null || !plugin.getRouter().isLoginServer(current)) {
             plugin.ensureLoginServer(player);
         }
@@ -92,6 +95,7 @@ public final class AuthListener implements Listener {
         ProxiedPlayer player = event.getPlayer();
         plugin.getSessions().remove(player.getUniqueId());
         plugin.getAttemptLimiter().remove(player.getUniqueId());
+        plugin.clearMassUnregistered(player.getUniqueId());
     }
 
     private boolean isAllowedAuthCommand(String message) {

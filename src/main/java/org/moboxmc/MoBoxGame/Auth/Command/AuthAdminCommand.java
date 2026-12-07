@@ -21,6 +21,7 @@ public final class AuthAdminCommand extends Command {
     private static final String PERMISSION_RESET = "moboxgame.auth.admin.reset";
     private static final String PERMISSION_UNBIND = "moboxgame.auth.admin.unbind";
     private static final String PERMISSION_INFO = "moboxgame.auth.admin.info";
+    private static final String PERMISSION_PROTECTION = "moboxgame.auth.admin.protection";
 
     private final MoBoxGameAuth plugin;
 
@@ -48,6 +49,8 @@ public final class AuthAdminCommand extends Command {
             unbind(sender,args);
         } else if ("info".equals(sub)) {
             info(sender,args);
+        } else if ("protection".equals(sub)) {
+            protection(sender,args);
         } else {
             plugin.sendMessage(sender,"admin.usage");
         }
@@ -199,6 +202,60 @@ public final class AuthAdminCommand extends Command {
                 }
             }
         });
+    }
+
+    private void protection(CommandSender sender, String[] args) {
+        if (!sender.hasPermission(PERMISSION_PROTECTION)) {
+            plugin.sendMessage(sender,"general.no-permission");
+            return;
+        }
+        if (args.length != 2) {
+            plugin.sendMessage(sender,"admin.protection-usage");
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        if ("on".equals(action)) {
+            plugin.enableManualMassProtection();
+            plugin.sendMessage(sender,"admin.protection-on");
+            return;
+        }
+        if ("off".equals(action)) {
+            plugin.disableManualMassProtection();
+            plugin.sendMessage(sender,"admin.protection-off");
+            return;
+        }
+        if (!"status".equals(action)) {
+            plugin.sendMessage(sender,"admin.protection-usage");
+            return;
+        }
+        org.moboxmc.MoBoxGame.Auth.Security.MassUnregisteredProtection.Status status =
+                plugin.massProtectionStatus();
+        if (status == null) {
+            plugin.sendMessage(sender,"general.internal-error");
+            return;
+        }
+        String state;
+        if (!status.isActive()) {
+            state = plugin.getMessages().get("admin.protection-state-off");
+        } else if (status.isManual()) {
+            state = plugin.getMessages().get("admin.protection-state-manual");
+        } else {
+            state = plugin.getMessages().get("admin.protection-state-auto");
+        }
+        String duration;
+        if (!status.isActive()) {
+            duration = plugin.getMessages().get("admin.protection-duration-none");
+        } else if (status.isManual()) {
+            duration = plugin.getMessages().get("admin.protection-duration-manual");
+        } else if (status.getRemainingMillis() <= 0L) {
+            duration = plugin.getMessages().get("admin.protection-duration-waiting");
+        } else {
+            duration = plugin.formatCooldown(status.getRemainingMillis());
+        }
+        plugin.sendMessage(sender,"admin.protection-status",Placeholders.of(
+                "state",state,
+                "count",status.getUnregisteredCount(),
+                "duration",duration));
     }
 
     private void sendInfo(CommandSender sender, Account account) {

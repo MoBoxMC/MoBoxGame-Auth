@@ -52,6 +52,40 @@ MoBoxGame-Auth 是用于 BungeeCord 离线服务器的账号注册与登录插�
 - 未登录提醒默认每 3 秒一次，并根据玩家是否已注册分别提示 `/l` 或 `/reg`。
 - 玩家重新连接或代理重启后需要重新登录。
 
+### 大量未注册用户保护
+
+以下情况会暂停自动进入大厅（配置位于 `security.mass-unregistered-protection`）：
+
+- 短时间内未注册玩家数量达到 `security.mass-unregistered-protection.trigger-count`。
+- 管理员执行 `/auth protection on`。
+
+保护期间认证、注册和管理操作仍然可用，但认证成功后不会自动进入大厅，玩家需要主动输入：
+
+```text
+/lobby
+```
+
+默认参数：
+
+```text
+enabled: true
+trigger-count: 20
+window-seconds: 60
+cooldown-seconds: 300
+```
+
+保护至少持续 `cooldown-seconds`。冷却结束且窗口内未注册人数低于阈值后，自动大厅路由恢复；已认证且仍在登录服的玩家会按 `routing.lobby-retry-seconds` 自动重试。执行 `/auth reload` 会清空保护统计并恢复自动大厅路由。
+
+管理员可查看或手动切换保护：
+
+```text
+/auth protection status
+/auth protection on
+/auth protection off
+```
+
+手动开启的保护会一直保持，直到执行 `/auth protection off` 或 `/auth reload`。
+
 ## 管理员命令
 
 管理员根命令：
@@ -67,6 +101,9 @@ MoBoxGame-Auth 是用于 BungeeCord 离线服务器的账号注册与登录插�
 | `/auth reset <玩家名> <新密码>` | 重置密码，并清除失败次数与锁定 |
 | `/auth unbind <玩家名>` | 解除账号 UUID 绑定，并清除失败次数与锁定 |
 | `/auth info <玩家名>` | 查看账号绑定、失败次数、锁定和最后登录时间 |
+| `/auth protection status` | 查看大量未注册用户保护状态 |
+| `/auth protection on` | 手动开启保护，暂停自动大厅路由 |
+| `/auth protection off` | 关闭保护、清空统计并恢复自动大厅路由 |
 
 ## 权限节点
 
@@ -76,6 +113,7 @@ moboxgame.auth.admin.reload
 moboxgame.auth.admin.reset
 moboxgame.auth.admin.unbind
 moboxgame.auth.admin.info
+moboxgame.auth.admin.protection
 ```
 
 - 使用任意 `/auth` 子命令都需要 `moboxgame.auth.admin`。
@@ -140,7 +178,14 @@ routing.lobby-group
 routing.lobby-servers
 routing.lobby-route-mode
 routing.lobby-selection
+routing.lobby-retry-seconds
 ```
+
+已认证玩家因 Proxy fallback 留在登录服时，Auth 默认每 10 秒尝试重新进入大厅：
+
+- 有 Proxy 时重新向 Proxy 发送认证成功路由通知，不直接抢占 Proxy 路由。
+- 没有 Proxy 时从 `routing.lobby-servers` 选择可用大厅重试。
+- 大厅不可用时不重复断开玩家，也不周期性发送失败提示。
 
 `LOCAL_FALLBACK` 下的大厅选择策略：
 
@@ -235,6 +280,10 @@ Spigot 伴随插件应注册相同通道并解析该文本。修改通道后需�
 ```
 
 解绑后，玩家下次成功登录会重新绑定当前 UUID。
+
+### 已认证但一直停在登录服
+
+检查大厅服务器是否在线。Auth 会按 `routing.lobby-retry-seconds` 自动重试；如果在未注册用户保护期间，需要等待保护解除或主动输入 `/lobby`。
 
 ### 修改消息或配置后没有生效
 

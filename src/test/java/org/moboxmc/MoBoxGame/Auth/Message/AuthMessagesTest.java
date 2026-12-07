@@ -35,6 +35,12 @@ public class AuthMessagesTest {
         assertTrue(messages.contains("login.remind-registered"));
         assertTrue(messages.contains("login.remind-unregistered"));
         assertTrue(messages.contains("login.remind-unavailable"));
+        assertTrue(messages.contains("login.protection-lobby-required"));
+        assertTrue(messages.contains("admin.protection-usage"));
+        assertTrue(messages.contains("admin.protection-status"));
+        assertTrue(messages.contains("admin.protection-on"));
+        assertTrue(messages.contains("admin.protection-off"));
+        assertTrue(messages.get("admin.usage").contains("protection"));
         assertFalse(messages.contains("login.prompt-line-1"));
         assertFalse(messages.contains("login.prompt-line-2"));
         assertFalse(messages.contains("login.prompt-line-3"));

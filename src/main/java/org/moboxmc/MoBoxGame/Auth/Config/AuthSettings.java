@@ -42,6 +42,11 @@ public final class AuthSettings {
     private final long sessionTimeoutSeconds;
     private final long reminderSeconds;
     private final boolean kickOnTimeout;
+    private final long lobbyRetrySeconds;
+    private final boolean massUnregisteredProtectionEnabled;
+    private final int massUnregisteredTriggerCount;
+    private final long massUnregisteredWindowSeconds;
+    private final long massUnregisteredCooldownSeconds;
     private final String loginGroup;
     private final List<String> loginServers;
     private final String lobbyGroup;
@@ -65,6 +70,11 @@ public final class AuthSettings {
         this.sessionTimeoutSeconds = builder.sessionTimeoutSeconds;
         this.reminderSeconds = builder.reminderSeconds;
         this.kickOnTimeout = builder.kickOnTimeout;
+        this.lobbyRetrySeconds = builder.lobbyRetrySeconds;
+        this.massUnregisteredProtectionEnabled = builder.massUnregisteredProtectionEnabled;
+        this.massUnregisteredTriggerCount = builder.massUnregisteredTriggerCount;
+        this.massUnregisteredWindowSeconds = builder.massUnregisteredWindowSeconds;
+        this.massUnregisteredCooldownSeconds = builder.massUnregisteredCooldownSeconds;
         this.loginGroup = builder.loginGroup;
         this.loginServers = Collections.unmodifiableList(builder.loginServers);
         this.lobbyGroup = builder.lobbyGroup;
@@ -94,6 +104,25 @@ public final class AuthSettings {
         long registerCooldown = requireRange(config.getLong("security.register.cooldown-millis", 3000L), 0L, 600000L, "注册冷却");
         long timeoutSeconds = requireRange(config.getLong("sessions.timeout-seconds", 300L), 30L, 86400L, "登录超时");
         long reminderSeconds = requireRange(config.getLong("sessions.reminder-seconds", 3L), 1L, 3600L, "提醒间隔");
+        long lobbyRetrySeconds = requireRange(config.getLong("routing.lobby-retry-seconds", 10L), 1L, 3600L, "大厅重试间隔");
+        boolean massProtectionEnabled = config.getBoolean(
+                "security.mass-unregistered-protection.enabled",
+                true);
+        int massTriggerCount = requireRange(
+                config.getInt("security.mass-unregistered-protection.trigger-count", 20),
+                2,
+                10000,
+                "大量未注册用户触发人数");
+        long massWindowSeconds = requireRange(
+                config.getLong("security.mass-unregistered-protection.window-seconds", 60L),
+                1L,
+                86400L,
+                "大量未注册用户统计窗口");
+        long massCooldownSeconds = requireRange(
+                config.getLong("security.mass-unregistered-protection.cooldown-seconds", 300L),
+                1L,
+                86400L,
+                "大量未注册用户保护冷却");
         String serverId = requireText(config.getString("identity.server-id", "auth-proxy"), "identity.server-id");
         String authStateChannel = requireText(
                 config.getString("integration.auth-state-channel", "moboxgame:authstate"),
@@ -133,6 +162,11 @@ public final class AuthSettings {
         builder.sessionTimeoutSeconds = timeoutSeconds;
         builder.reminderSeconds = reminderSeconds;
         builder.kickOnTimeout = config.getBoolean("sessions.kick-on-timeout", true);
+        builder.lobbyRetrySeconds = lobbyRetrySeconds;
+        builder.massUnregisteredProtectionEnabled = massProtectionEnabled;
+        builder.massUnregisteredTriggerCount = massTriggerCount;
+        builder.massUnregisteredWindowSeconds = massWindowSeconds;
+        builder.massUnregisteredCooldownSeconds = massCooldownSeconds;
         builder.loginGroup = loginGroup;
         builder.loginServers = loginServers;
         builder.lobbyGroup = lobbyGroup;
@@ -262,6 +296,26 @@ public final class AuthSettings {
         return kickOnTimeout;
     }
 
+    public long getLobbyRetrySeconds() {
+        return lobbyRetrySeconds;
+    }
+
+    public boolean isMassUnregisteredProtectionEnabled() {
+        return massUnregisteredProtectionEnabled;
+    }
+
+    public int getMassUnregisteredTriggerCount() {
+        return massUnregisteredTriggerCount;
+    }
+
+    public long getMassUnregisteredWindowSeconds() {
+        return massUnregisteredWindowSeconds;
+    }
+
+    public long getMassUnregisteredCooldownSeconds() {
+        return massUnregisteredCooldownSeconds;
+    }
+
     public String getLoginGroup() {
         return loginGroup;
     }
@@ -302,6 +356,11 @@ public final class AuthSettings {
         private long sessionTimeoutSeconds;
         private long reminderSeconds;
         private boolean kickOnTimeout;
+        private long lobbyRetrySeconds;
+        private boolean massUnregisteredProtectionEnabled;
+        private int massUnregisteredTriggerCount;
+        private long massUnregisteredWindowSeconds;
+        private long massUnregisteredCooldownSeconds;
         private String loginGroup;
         private List<String> loginServers = new ArrayList<String>();
         private String lobbyGroup;
